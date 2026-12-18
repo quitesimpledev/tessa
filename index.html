@@ -229,7 +229,7 @@ svg.i.lg { width: 18px; height: 18px; }
 /* ---------- Review table ---------- */
 .table { border: 1px solid var(--border); border-radius: 10px; background: var(--bg-2); overflow: hidden; }
 .trow {
-  display: grid; grid-template-columns: 28px 80px minmax(0,1fr) 44px 144px 124px 116px; gap: 14px; align-items: center;   /* check · ID · card · pri · status · assigned · filed */
+  display: grid; grid-template-columns: 28px 80px minmax(0,1fr) 44px 100px 124px 116px; gap: 14px; align-items: center;   /* check · ID · card · pri · status · assigned · filed — each column is as wide as what it holds, so the gaps between them are even */
   padding: 12px 18px; min-height: 66px; border-bottom: 1px solid var(--border); cursor: pointer; width: 100%; text-align: left;
 }
 .trow:last-child { border-bottom: 0; }
@@ -244,7 +244,7 @@ svg.i.lg { width: 18px; height: 18px; }
 .trow .t .where { font-size: 12.5px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; gap: 6px; align-items: center; }
 .trow .t .where .type { font-size: 10px; }
 .trow .asgcol { display: flex; align-items: center; min-width: 0; }   /* the app is in the ID prefix, so this column holds the assignee instead */
-.trow .filed { font-size: 12.5px; color: var(--fg-3); white-space: nowrap; }
+.trow .filed { font-size: 12.5px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }   /* a long filer name is cut with … instead of running out of the row */
 .cb { width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--border-2); background: var(--bg); display: grid; place-items: center; color: #fff; flex-shrink: 0; }
 .cb.on { background: var(--accent); border-color: var(--accent); }
 .cb svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -503,7 +503,7 @@ pre.md .fh { color: var(--accent-text); }
 .pop-search:focus { outline: none; border-color: var(--accent); }
 .toolbar { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; }
 .toolbar .card-search { flex: 1; max-width: none; }
-.toolbar .filter-sel { height: 34px; border-radius: 7px; flex-shrink: 0; }
+.toolbar .filter-sel { height: 34px; border-radius: 7px; flex-shrink: 0; max-width: 200px; text-overflow: ellipsis; }   /* a long name in the list must not squeeze the search box */
 .card-search { width: 100%; max-width: 340px; height: 34px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg-1); color: var(--fg-1); font: inherit; font-size: 13px; }
 .card-search:focus { outline: none; border-color: var(--accent); }
 .pop-list { max-height: min(60vh, 440px); overflow-y: auto; }
@@ -569,6 +569,8 @@ pre.md .fh { color: var(--accent-text); }
   .modal-foot .left { display: none; }
 }
 @media (min-width: 721px) { .trow .mob { display: none; } .row .idline .badge { display: none; } }
+/* Narrow desktop windows: drop the Filed column (it is in the card) so the title keeps room. */
+@media (min-width: 721px) and (max-width: 900px) { .trow { grid-template-columns: 28px 80px minmax(0,1fr) 44px 100px 124px; } .trow > .filed, .thead > span:last-child { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -1342,7 +1344,7 @@ function trowHtml(c) {
     ${pri(c.priority)}
     <span class="stwrap">${stSel}</span>
     <span class="asgcol">${asgSel(c)}</span>
-    <span class="filed">${esc(c.filer_name)} · ${fmtDate(c.created_at)}</span>
+    <span class="filed" title="${esc(c.filer_name)} · ${fmtDate(c.created_at)}">${esc(c.filer_name)} · ${fmtDate(c.created_at)}</span>
     <div class="mob">${pri(c.priority)}<span class="type">${esc(tyLabel(c.type))}</span>${stSel}${asgSel(c)}<span class="filed">${esc(p.name || '')} · ${esc(c.filer_name)} · ${fmtDate(c.created_at)}</span></div>
   </div>`;
 }
@@ -2315,7 +2317,7 @@ async function liveTick() {
     if (sig === liveSig) return;
     liveSig = sig;
     await refresh();
-    const typing = draft || (document.activeElement && document.activeElement.matches('#main input, #main textarea') && document.activeElement.value);
+    const typing = draft || (document.activeElement && (document.activeElement.matches('#main select') || (document.activeElement.matches('#main input, #main textarea') && document.activeElement.value)));   // a row picker that is open must not be redrawn under the cursor
     if (typing) { livePending = true; return; }
     render();
   } catch (e) { /* offline or paused database — try again next tick */ }
