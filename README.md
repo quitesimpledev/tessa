@@ -38,6 +38,8 @@ Updating the app afterwards is pushing a new `index.html`.
 
 **Admins** ("reviewers" in the code and database) sign in with email and password; the session persists on the device. They triage, edit, manage projects, export and paste reports.
 
+**Assignee.** Any admin can assign a card to an admin — from the card's Triage box, or for several cards at once from the selection bar on Review — and filter Review by *Assigned to me*, *Unassigned* or a person. Filers can't assign; on an assigned card they see a read-only *Handled by* line. A card stores an opaque id, and the team is shown a display name (the admin sets it under *Your name*; until then it's derived from their address), so admin addresses never reach filers. Removing an admin unassigns their cards.
+
 **Owners** are admins who can also manage the admin list, in the **Admins** tab. *Add admin* takes an address and shows a one-time invite link (`…/#invite=CODE`) for the owner to send by hand — the app sends no email. The invited person opens it, types that address and chooses a password, and is in. A link works once, for that address only, for seven days; the address isn't in the link and only a hash of the code is stored. From a row's menu an owner can make a new link, reset someone's sign-in, switch the owner role, or remove them. Nobody can act on their own row, so an owner always remains.
 
 **Export** takes *new* cards only. It creates a batch, writes one markdown file per project (routing block from the project record, then the cards), zips it with the screenshots, and sets the cards to *In progress* with the batch id stamped on them.
@@ -56,11 +58,12 @@ Statuses: new → needs info | rejected | in progress → implemented → verifi
 projects    id, name, prefix, repo, content_path, agent_notes, active, seq
 cards       id, display_id, project_id, type, priority, status, title, "where",
             description, current_text, proposed_text, steps, expected, actual,
-            filer_name, filer_reply, reviewer_note, batch_id,
+            filer_name, filer_reply, reviewer_note, batch_id, assignee_id (→ reviewers.id),
             edited_by, edited_at, original (jsonb), moved_from, created_at, updated_at
 screenshots id, card_id, storage_path, sort         (files live in the public `screenshots` bucket)
 batches     id, no, project_id, card_ids[], exported_by, report, reported_at, created_at
-reviewers   email, owner, user_id (the linked login), invite_hash, invite_expires, added_by, added_at
+reviewers   email, id (what a card's assignee points at), name (shown to the team), owner,
+            user_id (the linked login), invite_hash, invite_expires, added_by, added_at
 settings    key, value                              (the passphrase; no API access at all)
 ```
 
