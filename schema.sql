@@ -1,8 +1,22 @@
 -- ============================================================
 -- Tessa v1 — Supabase schema
 -- Paste the whole file into the Supabase SQL editor and run it once, then
--- run seed.sql (kept out of the repo: passphrase, reviewer list, projects).
+-- run seed.sql (kept out of the repo: passphrase, first owner, projects).
 -- Safe to re-run; not designed to migrate live data.
+--
+-- Admins (18 Dec 2026): being on the reviewers list is no longer enough — the
+-- row must be linked to a login (reviewers.user_id). New admins get linked by
+-- opening an invite link an owner made in the Admins screen. The very first
+-- owner is linked by hand; seed.sql shows how. An install from before that date
+-- must link its existing admins the same way BEFORE running this file, or they
+-- are locked out of admin until it is done:
+--   alter table public.reviewers add column if not exists user_id uuid;
+--   alter table public.reviewers add column if not exists owner boolean not null default false;
+--   update public.reviewers r set user_id = u.id, owner = true
+--     from auth.users u where lower(u.email) = r.email and r.email = '<owner address>';
+-- Auth settings this design expects (Supabase dashboard → Authentication):
+--   Sign In / Providers → Email: "Allow new users to sign up" ON, "Confirm email" OFF
+--   Hooks → Before User Created → Postgres function public.hook_before_user_created
 -- ============================================================
 
 -- ---------- Tables ----------
@@ -16,8 +30,14 @@ create table if not exists public.projects (
   agent_notes   text not null default '',
   active        boolean not null default true,
   seq           integer not null default 0,
+  -- Set by hand by the reviewer: where the app is in its life, and what's wrong with it now.
+  stage         text not null default 'alpha' check (stage in ('alpha','beta','candidate','launched')),
+  health        text[] not null default '{}',
   created_at    timestamptz not null default now()
 );
+-- Existing installs (added 11 Sep 2026):
+alter table public.projects add column if not exists stage  text not null default 'alpha';
+alter table public.projects add column if not exists health text[] not null default '{}';
 
 create table if not exists public.cards (
   id             uuid primary key default gen_random_uuid(),
@@ -39,6 +59,8 @@ create table if not exists public.cards (
   filer_reply    text not null default '',
   reviewer_note  text not null default '',
   batch_id       uuid,                              -- fk added after batches exists
+  agent_report   text not null default '',          -- the agent's report-back line for this card (set when a batch report is applied)
+  agent_reported_at timestamptz,
   edited_by      text,
   edited_at      timestamptz,
   original       jsonb,
@@ -63,16 +85,39 @@ create table if not exists public.batches (
   exported_by  text,
   report       text,
   reported_at  timestamptz,
-  created_at   timestamptz not null default now()
+  created_at   timestamptz not null default now(),
+  cancelled_at timestamptz                       -- reviewer cancelled it; its cards went back to New
 );
+-- Existing installs (added 11 Sep 2026):
+alter table public.batches add column if not exists cancelled_at timestamptz;
+alter table public.cards add column if not exists agent_report text not null default '';
+alter table public.cards add column if not exists agent_reported_at timestamptz;
 
 alter table public.cards
   drop constraint if exists cards_batch_id_fkey,
   add constraint cards_batch_id_fkey foreign key (batch_id) references public.batches(id) on delete set null;
 
+-- Admins ("reviewers" in code). A row alone grants nothing: the row must also be
+-- linked (user_id) to the login that claimed it with an invite code. Owners are
+-- the admins who may add and remove other admins from the Admins screen.
 create table if not exists public.reviewers (
-  email  text primary key check (email = lower(email))
+  email           text primary key check (email = lower(email)),
+  owner           boolean not null default false,
+  user_id         uuid,                 -- the auth user that claimed this row; null = not joined yet
+  invite_hash     text,                 -- sha256 of the pending invite code; the code itself is never stored
+  invite_expires  timestamptz,
+  added_by        text,
+  added_at        timestamptz default now()
 );
+-- Existing installs (added 18 Dec 2026). Rows from before then keep added_at null.
+alter table public.reviewers add column if not exists owner          boolean not null default false;
+alter table public.reviewers add column if not exists user_id        uuid;
+alter table public.reviewers add column if not exists invite_hash    text;
+alter table public.reviewers add column if not exists invite_expires timestamptz;
+alter table public.reviewers add column if not exists added_by       text;
+alter table public.reviewers add column if not exists added_at       timestamptz;
+alter table public.reviewers alter column added_at set default now();
+create unique index if not exists reviewers_user_idx on public.reviewers(user_id) where user_id is not null;
 
 -- Team passphrase lives here. No API policies at all: nothing reads it but has_key().
 create table if not exists public.settings (
@@ -86,9 +131,21 @@ create index if not exists screenshots_card_idx on public.screenshots(card_id);
 
 -- ---------- Who is a reviewer ----------
 
+-- Signed in, on the list, AND the login is the one linked to that row. The link
+-- is only ever made by admin_claim() with a valid invite code (or by hand in the
+-- SQL editor), so creating an account for a listed address is not enough.
 create or replace function public.is_reviewer()
 returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.reviewers where email = lower(coalesce(auth.jwt() ->> 'email', '')));
+  select exists (select 1 from public.reviewers
+                  where email = lower(coalesce(auth.jwt() ->> 'email', ''))
+                    and user_id is not null and user_id = auth.uid());
+$$;
+
+create or replace function public.is_owner()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.reviewers
+                  where owner and email = lower(coalesce(auth.jwt() ->> 'email', ''))
+                    and user_id is not null and user_id = auth.uid());
 $$;
 
 -- The team passphrase. The page sends it as the x-tessa-key header on every
@@ -154,7 +211,7 @@ begin
   if tg_op = 'INSERT' then
     if new.status <> 'new' or new.batch_id is not null or new.reviewer_note <> ''
        or new.edited_by is not null or new.original is not null or new.moved_from is not null
-       or new.filer_reply <> '' then
+       or new.filer_reply <> '' or new.agent_report <> '' or new.agent_reported_at is not null then
       raise exception 'filers can only add new, untriaged cards';
     end if;
     return new;
@@ -169,6 +226,7 @@ begin
      or new.reviewer_note is distinct from old.reviewer_note or new.batch_id is distinct from old.batch_id
      or new.edited_by is distinct from old.edited_by or new.edited_at is distinct from old.edited_at
      or new.original is distinct from old.original or new.moved_from is distinct from old.moved_from
+     or new.agent_report is distinct from old.agent_report or new.agent_reported_at is distinct from old.agent_reported_at
      or new.created_at is distinct from old.created_at then
     raise exception 'only the reviewer can change that';
   end if;
@@ -242,11 +300,154 @@ create policy batches_read   on public.batches for select to anon, authenticated
 create policy batches_insert on public.batches for insert to authenticated with check (public.is_reviewer());
 create policy batches_update on public.batches for update to authenticated using (public.is_reviewer()) with check (public.is_reviewer());
 
--- reviewers: a signed-in user can see only whether their own address is listed.
--- Nobody writes this table through the API — add reviewers in the SQL editor.
+-- reviewers: a signed-in admin can read their own (linked) row, nothing else.
+-- There are no write policies: every change goes through the admin_* functions
+-- below, which check for an owner themselves.
 drop policy if exists reviewers_self on public.reviewers;
 create policy reviewers_self on public.reviewers for select to authenticated
-  using (email = lower(coalesce(auth.jwt() ->> 'email', '')));
+  using (email = lower(coalesce(auth.jwt() ->> 'email', '')) and user_id is not null and user_id = auth.uid());
+
+-- ---------- Admins: invite, claim, manage ----------
+-- An owner adds an address and gets a one-time invite link to pass on by hand
+-- (Tessa sends no email). The new admin opens the link, sets a password, and the
+-- page calls admin_claim(), which links their login to the row. Only the hash of
+-- the code is stored, so the link can't be read back out of the database.
+
+create or replace function public.admin_code_hash(p_code text)
+returns text language sql immutable as $$
+  select encode(sha256(convert_to(coalesce(p_code, ''), 'UTF8')), 'hex');
+$$;
+
+-- The list for the Admins screen. Owners only.
+create or replace function public.admin_list()
+returns table (email text, owner boolean, status text, added_by text, added_at timestamptz, invite_expires timestamptz, last_sign_in_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_owner() then raise exception 'Only an owner can see the admin list.'; end if;
+  return query
+    select r.email, r.owner,
+           case when r.user_id is not null then 'joined'
+                when r.invite_hash is not null and r.invite_expires > now() then 'invited'
+                when r.invite_hash is not null then 'expired'
+                else 'unlinked' end,
+           r.added_by, r.added_at, r.invite_expires, u.last_sign_in_at
+      from public.reviewers r left join auth.users u on u.id = r.user_id
+     order by r.owner desc, r.email;
+end $$;
+
+-- Add an address, or make a fresh link for one that hasn't joined yet (the old
+-- link stops working). Returns the code — the only time it exists in the clear.
+create or replace function public.admin_invite(p_email text, p_owner boolean default false)
+returns text language plpgsql security definer set search_path = public as $$
+declare v_email text := lower(btrim(coalesce(p_email, ''))); v_code text; v_row public.reviewers;
+begin
+  if not public.is_owner() then raise exception 'Only an owner can add admins.'; end if;
+  if v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then raise exception 'That doesn''t look like an email address.'; end if;
+  select * into v_row from public.reviewers where email = v_email;
+  if found and v_row.user_id is not null then raise exception '% is already an admin.', v_email; end if;
+  v_code := replace(gen_random_uuid()::text, '-', '');
+  insert into public.reviewers (email, owner, invite_hash, invite_expires, added_by)
+  values (v_email, coalesce(p_owner, false), public.admin_code_hash(v_code), now() + interval '7 days', lower(auth.jwt() ->> 'email'))
+  on conflict (email) do update
+    set invite_hash = excluded.invite_hash, invite_expires = excluded.invite_expires;
+  return v_code;
+end $$;
+
+-- An admin who can't sign in any more (or an invite that went astray): drop any
+-- login that exists for the address and hand back a fresh invite link. Their
+-- admin row (and owner flag) stays.
+create or replace function public.admin_reset(p_email text)
+returns text language plpgsql security definer set search_path = public as $$
+declare v_email text := lower(btrim(coalesce(p_email, ''))); v_code text; v_uid uuid;
+begin
+  if not public.is_owner() then raise exception 'Only an owner can reset an admin.'; end if;
+  if v_email = lower(coalesce(auth.jwt() ->> 'email', '')) then raise exception 'You can''t reset your own sign-in here. Use "Forgot password?" instead.'; end if;
+  select user_id into v_uid from public.reviewers where email = v_email;
+  if not found then raise exception '% is not on the admin list.', v_email; end if;
+  v_code := replace(gen_random_uuid()::text, '-', '');
+  update public.reviewers set user_id = null, invite_hash = public.admin_code_hash(v_code), invite_expires = now() + interval '7 days' where email = v_email;
+  delete from auth.users where id = v_uid or lower(email) = v_email;
+  return v_code;
+end $$;
+
+-- Take an admin off the list. Their access ends at once; their login is deleted
+-- too when the database allows it (returns false if the login had to be left).
+create or replace function public.admin_remove(p_email text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare v_email text := lower(btrim(coalesce(p_email, ''))); v_uid uuid;
+begin
+  if not public.is_owner() then raise exception 'Only an owner can remove admins.'; end if;
+  if v_email = lower(coalesce(auth.jwt() ->> 'email', '')) then raise exception 'You can''t remove yourself. Ask another owner.'; end if;
+  delete from public.reviewers where email = v_email returning user_id into v_uid;
+  if not found then raise exception '% is not on the admin list.', v_email; end if;
+  begin delete from auth.users where id = v_uid or lower(email) = v_email;
+  exception when others then return false; end;
+  return true;
+end $$;
+
+-- Owner on/off. Not on yourself, so there is always at least one owner left.
+create or replace function public.admin_set_owner(p_email text, p_owner boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_email text := lower(btrim(coalesce(p_email, '')));
+begin
+  if not public.is_owner() then raise exception 'Only an owner can change owners.'; end if;
+  if v_email = lower(coalesce(auth.jwt() ->> 'email', '')) then raise exception 'You can''t change your own owner setting. Ask another owner.'; end if;
+  update public.reviewers set owner = coalesce(p_owner, false) where email = v_email;
+  if not found then raise exception '% is not on the admin list.', v_email; end if;
+end $$;
+
+-- Called by the page right after the invited person signs up (or signs in):
+-- links their login to their row if the code matches. Wrong or expired → false.
+create or replace function public.admin_claim(p_code text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare v_email text := lower(coalesce(auth.jwt() ->> 'email', '')); v_uid uuid := auth.uid();
+begin
+  if v_uid is null or v_email = '' or coalesce(p_code, '') = '' then return false; end if;
+  update public.reviewers
+     set user_id = v_uid, invite_hash = null, invite_expires = null
+   where email = v_email and user_id is null
+     and invite_hash = public.admin_code_hash(p_code) and invite_expires > now();
+  return found;
+end $$;
+
+-- Supabase Auth hook (Authentication → Hooks → Before User Created). Keeps
+-- strangers from creating accounts at all now that signups are on: a signup is
+-- let through only for a listed address that carries its unexpired invite code.
+-- This is tidiness, not the lock — admin_claim() is the lock, and it holds even
+-- if this hook is switched off.
+create or replace function public.hook_before_user_created(event jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_email text := lower(coalesce(event -> 'user' ->> 'email', ''));
+        v_code  text := coalesce(event -> 'user' -> 'user_metadata' ->> 'invite', event -> 'user' -> 'raw_user_meta_data' ->> 'invite', '');
+begin
+  if v_code <> '' and exists (select 1 from public.reviewers
+                               where email = v_email and user_id is null
+                                 and invite_hash = public.admin_code_hash(v_code) and invite_expires > now()) then
+    return '{}'::jsonb;
+  end if;
+  return jsonb_build_object('error', jsonb_build_object('http_code', 403,
+    'message', 'Tessa accounts are by invite only. Open the invite link you were sent and use the address it was made for.'));
+end $$;
+
+revoke execute on function public.admin_list()                       from public, anon;
+revoke execute on function public.admin_invite(text, boolean)        from public, anon;
+revoke execute on function public.admin_reset(text)                  from public, anon;
+revoke execute on function public.admin_remove(text)                 from public, anon;
+revoke execute on function public.admin_set_owner(text, boolean)     from public, anon;
+revoke execute on function public.admin_claim(text)                  from public, anon;
+revoke execute on function public.hook_before_user_created(jsonb)    from public, anon, authenticated;
+grant  execute on function public.admin_list()                       to authenticated;
+grant  execute on function public.admin_invite(text, boolean)        to authenticated;
+grant  execute on function public.admin_reset(text)                  to authenticated;
+grant  execute on function public.admin_remove(text)                 to authenticated;
+grant  execute on function public.admin_set_owner(text, boolean)     to authenticated;
+grant  execute on function public.admin_claim(text)                  to authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'supabase_auth_admin') then
+    grant usage on schema public to supabase_auth_admin;
+    grant execute on function public.hook_before_user_created(jsonb) to supabase_auth_admin;
+  end if;
+end $$;
 
 -- ---------- Storage: the screenshots bucket ----------
 -- Public bucket: an object is served by its URL, and the paths are unguessable
