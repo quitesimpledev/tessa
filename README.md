@@ -16,10 +16,11 @@ Not here on purpose: `seed.sql` (the team passphrase, reviewer list and project 
 ### 1. Supabase (10 minutes)
 
 1. Sign up at supabase.com (GitHub login works). New project: name `tessa`, region West EU, any database password (you never type it again).
-2. SQL Editor → New query → paste all of `schema.sql` → Run. Then a second query with `seed.sql`, after setting the passphrase, reviewer email and project list in it.
+2. SQL Editor → New query → paste all of `schema.sql` → Run. Then a second query with `seed.sql`, after setting the passphrase, the first owner's email and the project list in it.
 3. Authentication → URL Configuration: set **Site URL** to the GitHub Pages URL from step 2 once you have it (`https://<username>.github.io/tessa/`) and add `https://<username>.github.io/tessa/**` under **Redirect URLs**. Supabase treats the Site URL as origin-only, so without the redirect entry the sign-in link lands on the domain root (a 404 on GitHub Pages).
-4. Reviewer sign-in is email + password. Create each reviewer under Authentication → Users → Add user → *Create new user* (email, password, **Auto Confirm User** on); the email must also be in the `reviewers` table. Turn **Allow new users to sign up** off under Authentication → Sign In / Providers so nobody else can create an account. "Forgot password?" sends one email (the built-in mailer is limited to a few per hour) and the link returns to the page to set a new one.
-5. Project Settings → API: copy **Project URL** and the **anon public** key into `CONFIG` at the top of `index.html`.
+4. Admin sign-in is email + password. Create the **first owner** by hand: Authentication → Users → Add user → *Create new user* (email, password, **Auto Confirm User** on), then run `seed.sql` again — it links that login to the owner's row. Every later admin is added in the app (see *Admins* below), not here.
+5. Authentication → Hooks → **Before User Created** → Postgres function `public.hook_before_user_created` → enable. Then Authentication → Sign In / Providers → Email: **Allow new users to sign up** on, **Confirm email** off. In that order, so signups are never open without the hook. The hook lets a signup through only for a listed address that carries its invite code. "Forgot password?" sends one email, and Supabase's built-in mailer only delivers to members of your Supabase organization (2 an hour); everyone else gets a fresh invite link from an owner instead.
+6. Project Settings → API: copy **Project URL** and the **anon public** key into `CONFIG` at the top of `index.html`.
 
 Supabase free projects pause after about a week without traffic. The `keepalive` workflow in this repo pings the database once a day from GitHub Actions so that doesn't happen; it starts working as soon as the repo is on GitHub with `CONFIG` filled in. GitHub switches scheduled workflows off after 60 days without a commit (it emails first) — re-enable it from the Actions tab.
 
@@ -35,7 +36,9 @@ Updating the app afterwards is pushing a new `index.html`.
 
 **Filers** open the link, type the team passphrase once per device, pick a project (asked on first visit, remembered after), give their name once, and add cards. No login. Cards waiting on a filer — a reviewer question, or a fix to confirm — are listed at the top of the page whichever project is selected. They can also reply when a card is *Needs info*, and confirm or send back a card that is *Implemented*. Those are the only changes a filer can make; a database trigger enforces it regardless of what the page sends.
 
-**The reviewer** signs in with email and password (address must be in the `reviewers` table); the session persists on the device. They triage, edit, manage projects, export and paste reports.
+**Admins** ("reviewers" in the code and database) sign in with email and password; the session persists on the device. They triage, edit, manage projects, export and paste reports.
+
+**Owners** are admins who can also manage the admin list, in the **Admins** tab. *Add admin* takes an address and shows a one-time invite link (`…/#invite=CODE`) for the owner to send by hand — the app sends no email. The invited person opens it, types that address and chooses a password, and is in. A link works once, for that address only, for seven days; the address isn't in the link and only a hash of the code is stored. From a row's menu an owner can make a new link, reset someone's sign-in, switch the owner role, or remove them. Nobody can act on their own row, so an owner always remains.
 
 **Export** takes *new* cards only. It creates a batch, writes one markdown file per project (routing block from the project record, then the cards), zips it with the screenshots, and sets the cards to *In progress* with the batch id stamped on them.
 
@@ -57,7 +60,7 @@ cards       id, display_id, project_id, type, priority, status, title, "where",
             edited_by, edited_at, original (jsonb), moved_from, created_at, updated_at
 screenshots id, card_id, storage_path, sort         (files live in the public `screenshots` bucket)
 batches     id, no, project_id, card_ids[], exported_by, report, reported_at, created_at
-reviewers   email
+reviewers   email, owner, user_id (the linked login), invite_hash, invite_expires, added_by, added_at
 settings    key, value                              (the passphrase; no API access at all)
 ```
 
@@ -65,6 +68,6 @@ settings    key, value                              (the passphrase; no API acce
 
 ## Security model
 
-The anon key is public; the team passphrase is not. The page sends the passphrase as a request header and every everyday row-level-security policy requires it (`has_key()`), so without it the API returns nothing and accepts nothing. With it, visitors can read projects, cards and batches, insert cards and screenshots, and update cards — but the `cards_filer_guard` trigger limits a non-reviewer update to `filer_reply` and three status transitions (implemented → verified, implemented → new, needs info → new). Reviewers (signed in, email in `reviewers`) get everything. The service key never touches the browser. The page carries `noindex`, and the data is never in this repo.
+The anon key is public; the team passphrase is not. The page sends the passphrase as a request header and every everyday row-level-security policy requires it (`has_key()`), so without it the API returns nothing and accepts nothing. With it, visitors can read projects, cards and batches, insert cards and screenshots, and update cards — but the `cards_filer_guard` trigger limits a non-reviewer update to `filer_reply` and three status transitions (implemented → verified, implemented → new, needs info → new). Admins get everything — and being an admin takes three things at once (`is_reviewer()`): signed in, address in `reviewers`, and that row linked to this very login. The link is made only by `admin_claim()` with a valid invite code, so creating an account for a listed address grants nothing. The list itself has no write policy; changes go through `admin_*` functions that check for an owner. The service key never touches the browser. The page carries `noindex`, and the data is never in this repo.
 
 Screenshots sit in a public bucket under unguessable paths; the bucket can't be listed (no select policy), and the only index of paths is the `screenshots` table, which needs the passphrase. Uploads can't be gated by the passphrase, so the bucket caps file size and type.
