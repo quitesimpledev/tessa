@@ -353,6 +353,11 @@ svg.i.lg { width: 18px; height: 18px; }
 .adrow .stat { font-size: 12px; color: var(--fg-3); display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
 .adrow .acts { position: relative; justify-self: end; }
 .adrow.pending .em .addr { color: var(--fg-2); }
+/* Assignee: a small name pill on Review rows and in the card. */
+.asg { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--fg-2); background: var(--bg-3); border-radius: 999px; padding: 1px 8px 1px 2px; white-space: nowrap; flex-shrink: 0; max-width: 140px; }
+.asg .av { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; font-weight: 700; background: var(--accent-soft); color: var(--accent-text); flex-shrink: 0; }
+.asg .nm { overflow: hidden; text-overflow: ellipsis; }
+.asg.me { color: var(--fg-1); }
 .you-tag { font-size: 10px; font-weight: 600; color: var(--fg-3); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; letter-spacing: .04em; text-transform: uppercase; flex-shrink: 0; }
 .role-owner { background: var(--accent-soft); color: var(--accent-text); }
 .role-admin { background: var(--bg-3); color: var(--fg-2); }
@@ -554,6 +559,7 @@ pre.md .fh { color: var(--accent-text); }
   .adrow { grid-template-columns: minmax(0,1fr) 36px; grid-template-areas: "who acts" "role acts" "stat acts"; row-gap: 6px; padding: 12px; }
   .adrow .who { grid-area: who; } .adrow .rolecol { grid-area: role; } .adrow .stat { grid-area: stat; } .adrow .acts { grid-area: acts; align-self: start; }
   .adrow.thead { display: none; }
+  .trow .where .asg { display: none; }   /* phones show the assignee in the row's meta line instead */
   .two { grid-template-columns: 1fr; }
   .kv { grid-template-columns: 84px minmax(0,1fr); }
   .selbar { bottom: 12px; padding: 8px 8px 8px 12px; gap: 8px; }
@@ -629,7 +635,7 @@ const ATTACH_TYPES = { csv: 'text/csv', xlsx: 'application/vnd.openxmlformats-of
 const fmtBytes = n => n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 const attSafe = s => String(s).replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 80);
 function attName(displayId, i, filename) { return displayId + '-' + (i + 1) + '-' + attSafe(filename); }
-const SEED_V = 6; // bump to reseed the demo data in browsers that already have v1
+const SEED_V = 7; // bump to reseed the demo data in browsers that already have v1
 const stLabel = id => (STATUSES.find(s => s.id === id) || {}).label || id;
 const tyLabel = id => (TYPES.find(s => s.id === id) || {}).label || id;
 
@@ -815,7 +821,20 @@ class LocalStore {
     const as = this.admins(); const a = as.find(x => x.email === email); if (!a) throw new Error(`${email} is not on the admin list.`);
     const code = uid() + uid(); Object.assign(a, { status: 'invited', invite_expires: new Date(Date.now() + 7 * 864e5).toISOString(), code, last_sign_in_at: null }); this.s('admins', as); return code;
   }
-  async removeAdmin(email) { this.s('admins', this.admins().filter(a => a.email !== email)); return true; }
+  async removeAdmin(email) {
+    this.s('admins', this.admins().filter(a => a.email !== email));
+    const cs = this.g('cards', []); let hit = false; for (const c of cs) if (c.assignee_id === 'adm:' + email) { c.assignee_id = null; hit = true; } if (hit) this.s('cards', cs);
+    return true;
+  }
+  /* assignee — in demo mode an admin's id is "adm:" + their address; live it is reviewers.id (see assignees() in schema.sql) */
+  get myId() { return state.reviewer ? 'adm:' + state.reviewer : null; }
+  get myName() { const a = this.admins().find(x => x.email === state.reviewer); return (a && a.name) || ''; }
+  async listAssignees() {
+    if (state.reviewer && !this.admins().some(x => x.email === state.reviewer)) await this.listAdmins(state.reviewer);   // demo: whoever signs in is an admin
+    const nm = a => a.name || (a.email.split('@')[0].split(/[._+-]/)[0].replace(/^./, ch => ch.toUpperCase()));
+    return this.admins().filter(a => a.status === 'joined').map(a => ({ id: 'adm:' + a.email, name: nm(a) })).sort((a, b) => a.name.localeCompare(b.name));
+  }
+  async setMyName(name) { const as = this.admins(); const a = as.find(x => x.email === state.reviewer); if (a) { a.name = name; this.s('admins', as); } return name; }
   async setAdminOwner(email, owner) { const as = this.admins(); const a = as.find(x => x.email === email); if (a) { a.owner = !!owner; this.s('admins', as); } }
   async acceptInvite(email, password, code) {
     const as = this.admins(); const a = as.find(x => x.email === email && x.status === 'invited' && x.code === code && x.invite_expires > new Date().toISOString());
@@ -840,10 +859,10 @@ class LocalStore {
       P('piz', 'Pizarra', 'PIZ', '', '', '', 0),
       P('trv', 'Travesía', 'TRV', 'example/travesia', 'cards/', 'Cards are JSON files in cards/*.json, one file per batch. The English gloss lives in the `gloss` field. Keep Castilian register (vosotros; coger is fine).', 7, 'beta', []),
     ];
-    const C = (o) => ({ id: uid(), filer_reply: '', reviewer_note: '', batch_id: null, description: '', updated_at: o.created_at, ...o });
+    const C = (o) => ({ id: uid(), filer_reply: '', reviewer_note: '', batch_id: null, assignee_id: null, description: '', updated_at: o.created_at, ...o });
     const cards = [
       C({ project_id: 'trv', display_id: 'TRV-001', type: 'content', priority: 'p2', status: 'verified', title: 'Gloss wrong for "barra"', where: 'Card 3, "La panadería" batch', current_text: 'loaf', proposed_text: 'baguette-style loaf (barra)', description: 'Learners read "loaf" as sliced bread. The picture is clearly a barra.', filer_name: 'Marta', created_at: daysAgo(12), batch_id: 'b1' }),
-      C({ project_id: 'trv', display_id: 'TRV-002', type: 'bug', priority: 'p1', status: 'in_progress', title: 'Timer keeps running on the pause screen', where: 'Level 2, wave 2 — any device', steps: '1. Start level 2\n2. Press pause during wave 2\n3. Wait 10 seconds\n4. Resume', expected: 'Timer is paused while the pause screen is up.', actual: 'Timer advanced 10 seconds.', filer_name: 'Marta', created_at: daysAgo(6), batch_id: 'b3', _shots: [['TRV-002', 1]] }),
+      C({ project_id: 'trv', display_id: 'TRV-002', type: 'bug', priority: 'p1', status: 'in_progress', title: 'Timer keeps running on the pause screen', where: 'Level 2, wave 2 — any device', steps: '1. Start level 2\n2. Press pause during wave 2\n3. Wait 10 seconds\n4. Resume', expected: 'Timer is paused while the pause screen is up.', actual: 'Timer advanced 10 seconds.', filer_name: 'Marta', created_at: daysAgo(6), batch_id: 'b3', assignee_id: 'adm:lucia@example.com', _shots: [['TRV-002', 1]] }),
       C({ project_id: 'trv', display_id: 'TRV-003', type: 'content', priority: 'p3', status: 'new', title: 'Accent missing on "está"', where: 'Card 11, "El mercado" batch', current_text: 'Juan esta cansado.', proposed_text: 'Juan está cansado.', filer_name: 'Diego', created_at: daysAgo(1) }),
       C({ project_id: 'trv', display_id: 'TRV-004', type: 'feature', priority: 'p3', status: 'rejected', title: 'Add a hint button after two misses', where: 'Battle screen', description: 'When a learner misses the same card twice, offer a hint (first letter or the gloss). Several testers gave up at that point.', filer_name: 'Diego', created_at: daysAgo(4), reviewer_note: 'Not for v1 — hints undermine the recall loop. Revisit after the September playtest.' }),
       C({ project_id: 'trv', display_id: 'TRV-005', type: 'bug', priority: 'p2', status: 'needs_info', title: 'Sword sprite flickers on Safari', where: 'Any level, iPad', steps: '1. Open on iPad in Safari\n2. Start level 1\n3. Watch the player sprite', expected: 'Smooth animation.', actual: 'The sprite flickers every few seconds, mostly during attacks.', filer_name: 'Marta', created_at: daysAgo(2), reviewer_note: 'Which iPad and iOS version? Does it also happen in Chrome on the same device?', _shots: [['TRV-005', 1], ['TRV-005', 4]] }),
@@ -1016,13 +1035,17 @@ class SupabaseStore {
     const email = session.user.email.toLowerCase(); return (await this.isReviewer(email)) ? email : null;
   }
   /* The row is only readable once this login is linked to it (see is_reviewer() in schema.sql). `owner` rides along. */
-  async isReviewer(email) { const rows = await this.q(this.sb.from('reviewers').select('*').eq('email', email)); this.owner = rows.length > 0 && !!rows[0].owner; return rows.length > 0; }
+  async isReviewer(email) { const rows = await this.q(this.sb.from('reviewers').select('*').eq('email', email)); this.owner = rows.length > 0 && !!rows[0].owner; this.myId = rows.length ? (rows[0].id || null) : null; this.myName = rows.length ? (rows[0].name || '') : ''; return rows.length > 0; }
   /* Email + password. Magic links were dropped: the free tier's email quota is a few
      messages an hour, which is one lockout away with two reviewers on new devices. */
   async signInPassword(email, password) { await this.q(this.sb.auth.signInWithPassword({ email, password })); return this.currentReviewer(); }
   async requestReset(email) { await this.q(this.sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname })); }
   async setPassword(password) { await this.q(this.sb.auth.updateUser({ password })); }
-  async signOut() { this.owner = false; await this.sb.auth.signOut(); }
+  async signOut() { this.owner = false; this.myId = null; this.myName = ''; await this.sb.auth.signOut(); }
+  /* assignee — who a card can be assigned to and the name to show: an opaque id and a name, never an address.
+     The whole team can read it (filers see "Handled by …"); only admins can set cards.assignee_id. */
+  async listAssignees() { return (await this.q(this.sb.rpc('assignees'))) || []; }
+  async setMyName(name) { this.myName = (await this.q(this.sb.rpc('admin_set_my_name', { p_name: name }))) || ''; return this.myName; }
   /* admins — owners only. Every change goes through the admin_* functions in schema.sql,
      which check for an owner themselves; the reviewers table has no write policy. */
   async listAdmins() { return this.q(this.sb.rpc('admin_list')); }
@@ -1056,15 +1079,19 @@ const state = {
   me: lsGet('tessa.ui.me', ''),
   reviewer: lsGet('tessa.ui.reviewer', null),   // email or null
   filter: { status: 'open' },
-  rf: { project: 'all', status: 'open', type: 'all', pri: 'all' },
+  rf: { project: 'all', status: 'open', type: 'all', pri: 'all', who: 'all' },   // who: all | none | an assignee id
   q: { cards: '', review: '', chooser: '' },   // search boxes survive re-renders
   selection: new Set(),
   collapsed: new Set(),     // app groups folded on the Review screen (this session only)
-  cache: { projects: [], cards: [], index: [], shotCounts: {}, attCounts: {}, batches: [], admins: [], adminsErr: '' },
+  cache: { projects: [], cards: [], index: [], shotCounts: {}, attCounts: {}, batches: [], admins: [], adminsErr: '', assignees: [] },
 };
 /* Owners are the admins who may add and remove admins. The database decides (is_owner() in
    schema.sql); this only hides what a plain admin can't use anyway. */
 const isOwner = () => !!state.reviewer && !!store.owner;
+/* Assignee helpers. A card carries assignee_id; the name comes from the list above. */
+const asgName = id => { const a = id && state.cache.assignees.find(x => x.id === id); return a ? a.name : ''; };
+const asgChip = id => { const n = asgName(id); if (!n) return ''; const me = !!state.reviewer && id === store.myId; return `<span class="asg ${me ? 'me' : ''}" title="Assigned to ${esc(n)}${me ? ' (you)' : ''}"><span class="av">${esc(n[0].toUpperCase())}</span><span class="nm">${esc(n)}</span></span>`; };
+const asgOptions = (cur, none) => `<option value="" ${cur ? '' : 'selected'}>${esc(none)}</option>` + state.cache.assignees.map(a => `<option value="${esc(a.id)}" ${a.id === cur ? 'selected' : ''}>${esc(a.name)}${state.reviewer && a.id === store.myId ? ' (me)' : ''}</option>`).join('');
 function persistUi() { lsSet('tessa.ui.project', state.projectId); lsSet('tessa.ui.me', state.me); lsSet('tessa.ui.view', state.view); lsSet('tessa.ui.rf', state.rf); if (DEMO) lsSet('tessa.ui.reviewer', state.reviewer); }
 async function refresh() {
   state.cache.projects = await store.listProjects();
@@ -1084,6 +1111,8 @@ async function refresh() {
   state.cache.attCounts = await store.attCounts();
   state.cache.batches = state.reviewer ? await store.listBatches() : [];
   // The admin list is a side dish: if it can't be read, the rest of the page still works and the Admins screen says why.
+  // Names for assignees. Everyone gets them (filers see "Handled by …"); a database that predates the feature just yields none.
+  try { state.cache.assignees = (await store.listAssignees()) || []; } catch (e) { state.cache.assignees = []; }
   state.cache.admins = []; state.cache.adminsErr = '';
   if (isOwner()) { try { state.cache.admins = (await store.listAdmins(state.reviewer)) || []; } catch (e) { state.cache.adminsErr = e.message || String(e); } }
   liveSig = null; // our own change; re-baseline so the poll doesn't reload again for it
@@ -1230,7 +1259,7 @@ function pri(p) { return `<span class="pri pri-${p}">${p.toUpperCase()}</span>`;
    would type to narrow — type (bug), priority (p1), status (new, "needs info"), prefix. */
 function searchText(c) {
   const p = proj(c.project_id) || {};
-  return (c.display_id + ' ' + c.title + ' ' + c.where + ' ' + c.filer_name + ' ' + c.type + ' ' + c.priority + ' ' + stLabel(c.status) + ' ' + c.status.replace('_', ' ') + ' ' + (p.prefix || '') + ' ' + (p.name || '')).toLowerCase();
+  return (c.display_id + ' ' + c.title + ' ' + c.where + ' ' + c.filer_name + ' ' + c.type + ' ' + c.priority + ' ' + stLabel(c.status) + ' ' + c.status.replace('_', ' ') + ' ' + (p.prefix || '') + ' ' + (p.name || '') + ' ' + asgName(c.assignee_id)).toLowerCase();
 }
 function rowHtml(c) {
   const n = state.cache.shotCounts[c.id] || 0;
@@ -1248,11 +1277,14 @@ function rowHtml(c) {
 
 /* ---------- Review (reviewer view) ---------- */
 /* The Review screen's card set after the project/status filters, priority first. */
+/* The "assigned to" filter. A remembered id that no longer exists (that admin was removed) falls back to everyone. */
+function reviewWho() { const w = state.rf.who || 'all'; return w === 'all' || w === 'none' || state.cache.assignees.some(a => a.id === w) ? w : 'all'; }
 function reviewCards() {
   const rf = state.rf;
   let cards = state.cache.cards.slice();
   if (rf.project !== 'all') cards = cards.filter(c => c.project_id === rf.project);
   if (rf.status === 'open') cards = cards.filter(c => isOpen(c.status)); else if (rf.status !== 'all') cards = cards.filter(c => c.status === rf.status);
+  const who = reviewWho(); if (who === 'none') cards = cards.filter(c => !asgName(c.assignee_id)); else if (who !== 'all') cards = cards.filter(c => c.assignee_id === who);
   const order = { p1: 0, p2: 1, p3: 2 };
   return cards.sort((a, b) => (order[a.priority] - order[b.priority]) || b.created_at.localeCompare(a.created_at));
 }
@@ -1269,7 +1301,8 @@ function renderReview() {
       <div class="actions"><button class="btn" data-act="select-visible">${allVisibleSel ? 'Clear selection' : 'Select all shown'}</button></div>
     </div>
     <div class="filters">${(() => { const cur = rf.project === 'all' ? null : proj(rf.project);
-      return `<span class="proj-wrap"><button class="filter-sel picker" data-act="rf-proj-menu" aria-haspopup="listbox">${cur ? `<span class="prefix">${esc(cur.prefix)}</span>${esc(cur.name)}<span class="n">${openCount(cur.id)} open</span>` : `All projects<span class="n">${allOpen.length} open</span>`}${ic('chev')}</button><div id="rf-proj-pop"></div></span>`; })()}<span class="gap"></span>${chip('status', 'open', 'Open')}${STATUSES.map(s => chip('status', s.id, s.label)).join('')}${chip('status', 'all', 'Everything')}</div>
+      return `<span class="proj-wrap"><button class="filter-sel picker" data-act="rf-proj-menu" aria-haspopup="listbox">${cur ? `<span class="prefix">${esc(cur.prefix)}</span>${esc(cur.name)}<span class="n">${openCount(cur.id)} open</span>` : `All projects<span class="n">${allOpen.length} open</span>`}${ic('chev')}</button><div id="rf-proj-pop"></div></span>`; })()}<span class="gap"></span>${chip('status', 'open', 'Open')}${STATUSES.map(s => chip('status', s.id, s.label)).join('')}${chip('status', 'all', 'Everything')}<span class="gap"></span>${(() => { const w = reviewWho(); const mine = store.myId && state.cache.assignees.some(a => a.id === store.myId) ? store.myId : null;
+      return `<select class="filter-sel" data-act="rf-who" aria-label="Assigned to"><option value="all" ${w === 'all' ? 'selected' : ''}>Assigned to anyone</option>${mine ? `<option value="${esc(mine)}" ${w === mine ? 'selected' : ''}>Assigned to me</option>` : ''}<option value="none" ${w === 'none' ? 'selected' : ''}>Unassigned</option>${state.cache.assignees.filter(a => a.id !== mine).map(a => `<option value="${esc(a.id)}" ${w === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>`; })()}</div>
     <div class="toolbar"><input class="card-search" type="search" placeholder="Search — or narrow: p1, bug, marta, TRV\u2026" autocomplete="off"></div>
     <div class="table ${rf.project === 'all' ? 'grouped' : ''}">
       <div class="trow thead"><span></span><span>ID</span><span>Card</span><span>App</span><span>Pri</span><span>Status</span><span>Filed</span></div>
@@ -1278,6 +1311,7 @@ function renderReview() {
     ${sel.size ? `<div class="selbar">
       <span class="cnt">${sel.size} selected</span><span class="sep"></span>
       <select data-act="bulk-status" aria-label="Set status"><option value="">Set status…</option>${STATUSES.map(s => `<option value="${s.id}">${esc(s.label)}</option>`).join('')}</select>
+      ${state.cache.assignees.length ? `<select data-act="bulk-assign" aria-label="Assign to"><option value="">Assign to…</option>${state.cache.assignees.map(a => `<option value="${esc(a.id)}">${esc(a.name)}${a.id === store.myId ? ' (me)' : ''}</option>`).join('')}<option value="none">Nobody</option></select>` : ''}
       <button class="btn primary" data-act="export">${ic('download')}Export…</button>
       <button class="icon-btn" data-act="clear-sel" title="Clear selection">${ic('x')}</button>
     </div>` : ''}`;
@@ -1304,12 +1338,12 @@ function trowHtml(c) {
   return `<div class="trow ${on ? 'sel' : ''}" data-act="open" data-id="${c.id}" role="button" tabindex="0" data-search="${esc(searchText(c))}">
     <span class="cb ${on ? 'on' : ''}" data-act="toggle-sel" data-id="${c.id}" role="checkbox" aria-checked="${on}">${on ? ic('check') : ''}</span>
     <span class="idm">${esc(c.display_id)}</span>
-    <div class="t"><div class="title">${esc(c.title)}</div><div class="where"><span class="type">${esc(tyLabel(c.type))}</span><span>·</span><span style="overflow:hidden;text-overflow:ellipsis">${esc(c.where)}</span></div></div>
+    <div class="t"><div class="title">${esc(c.title)}</div><div class="where"><span class="type">${esc(tyLabel(c.type))}</span><span>·</span><span style="overflow:hidden;text-overflow:ellipsis">${esc(c.where)}</span>${asgChip(c.assignee_id)}</div></div>
     <span class="proj" title="${esc(p.name || '')}"><span class="prefix">${esc(p.prefix || '')}</span></span>
     ${pri(c.priority)}
     <span class="stwrap">${stSel}</span>
     <span class="filed">${esc(c.filer_name)} · ${fmtDate(c.created_at)}</span>
-    <div class="mob">${pri(c.priority)}<span class="type">${esc(tyLabel(c.type))}</span>${stSel}<span class="filed">${esc(p.name || '')} · ${esc(c.filer_name)} · ${fmtDate(c.created_at)}</span></div>
+    <div class="mob">${pri(c.priority)}<span class="type">${esc(tyLabel(c.type))}</span>${stSel}${asgChip(c.assignee_id)}<span class="filed">${esc(p.name || '')} · ${esc(c.filer_name)} · ${fmtDate(c.created_at)}</span></div>
   </div>`;
 }
 
@@ -1781,7 +1815,7 @@ async function openCard(id) {
   const body = [];
   body.push(`<h3 class="detail-title">${esc(c.title)}</h3>`);
   body.push(`<div class="detail-tags">${badge(c.status)}${pri(c.priority)}<span class="type">${esc(tyLabel(c.type))}</span></div>`);
-  body.push(`<dl class="kv"><dt>Where</dt><dd>${esc(c.where)}</dd><dt>Filed by</dt><dd>${esc(c.filer_name)} · ${fmtDate(c.created_at, true)}</dd>${c.edited_by ? `<dt>Edited by</dt><dd>${esc(c.edited_by)} · ${fmtDate(c.edited_at, true)}</dd>` : ''}${c.moved_from ? `<dt>Was</dt><dd><span class="idm" style="color:var(--fg-1)">${esc(c.moved_from)}</span> <span class="muted">before it was moved here</span></dd>` : ''}${b ? `<dt>Batch</dt><dd>${rev ? `<a href="#" data-act="open-batch" data-id="${b.id}">Batch ${b.no}</a>` : `Batch ${b.no}`} · exported ${fmtDate(b.created_at, true)}${b.report ? ' · report in' : ''}</dd>` : ''}</dl>`);
+  body.push(`<dl class="kv"><dt>Where</dt><dd>${esc(c.where)}</dd><dt>Filed by</dt><dd>${esc(c.filer_name)} · ${fmtDate(c.created_at, true)}</dd>${asgName(c.assignee_id) ? `<dt>Handled by</dt><dd>${esc(asgName(c.assignee_id))}${rev && c.assignee_id === store.myId ? ' <span class="muted">(you)</span>' : ''}</dd>` : ''}${c.edited_by ? `<dt>Edited by</dt><dd>${esc(c.edited_by)} · ${fmtDate(c.edited_at, true)}</dd>` : ''}${c.moved_from ? `<dt>Was</dt><dd><span class="idm" style="color:var(--fg-1)">${esc(c.moved_from)}</span> <span class="muted">before it was moved here</span></dd>` : ''}${b ? `<dt>Batch</dt><dd>${rev ? `<a href="#" data-act="open-batch" data-id="${b.id}">Batch ${b.no}</a>` : `Batch ${b.no}`} · exported ${fmtDate(b.created_at, true)}${b.report ? ' · report in' : ''}</dd>` : ''}</dl>`);
   if (c.type === 'content') body.push(`<div style="display:grid;gap:8px"><div class="blk cur"><span class="lbl">Current</span>${esc(c.current_text)}</div><div class="blk prop"><span class="lbl">Proposed</span>${esc(c.proposed_text)}</div></div>`);
   if (c.type === 'bug') body.push(`<div style="display:grid;gap:8px"><div class="blk"><span class="lbl">Steps</span>${esc(c.steps)}</div>${c.expected || c.actual ? `<div class="two"><div class="blk"><span class="lbl">Expected</span>${esc(c.expected || '—')}</div><div class="blk"><span class="lbl">Actual</span>${esc(c.actual || '—')}</div></div>` : ''}</div>`);
   if (c.description) body.push(`<div><div class="eyebrow" style="margin-bottom:6px">Details</div><div style="font-size:13px;line-height:1.55;color:var(--fg);white-space:pre-wrap">${esc(c.description)}</div></div>`);
@@ -1800,6 +1834,7 @@ async function openCard(id) {
         <div class="fld"><label for="t-status">Status</label><select id="t-status">${STATUSES.map(s => `<option value="${s.id}" ${s.id === c.status ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></div>
         <div class="fld"><label for="t-type">Type</label><select id="t-type">${TYPES.map(t => `<option value="${t.id}" ${t.id === c.type ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></div>
       </div>
+      ${state.cache.assignees.length ? `<div class="fld"><label for="t-assignee">Assigned to<span class="opt">the filer sees this as “Handled by”</span></label><select id="t-assignee" data-was="${esc(asgName(c.assignee_id) ? c.assignee_id : '')}">${asgOptions(asgName(c.assignee_id) ? c.assignee_id : '', 'Nobody')}</select></div>` : ''}
       <div class="fld"><label>Priority</label><div class="seg grow" id="t-pri">${PRIORITIES.map(q => `<button type="button" class="${q.id === c.priority ? 'on' : ''}" data-act="t-set-pri" data-v="${q.id}">${q.label}<span class="sub">${q.sub}</span></button>`).join('')}</div></div>
       <div class="fld"><label for="t-note">Admin note<span class="opt">shown to the filer and in the export</span></label><textarea id="t-note" placeholder="A question for the filer, a reason for rejecting, or context for the agent.">${esc(c.reviewer_note)}</textarea></div>
       <div style="display:flex;justify-content:flex-end"><button class="btn primary" data-act="save-triage" data-id="${c.id}">Save</button></div>
@@ -1923,7 +1958,7 @@ async function savePassword() {
   catch (e) { $('#np-hint').textContent = e.message; }
 }
 async function finishSignin(email) {
-  state.reviewer = email; state.view = 'review'; persistUi(); closeLayer(); await refresh(); render(); toast('Signed in as admin');
+  state.reviewer = email; state.view = 'review'; persistUi(); closeLayer(); await refresh(); syncAdminName(); render(); toast('Signed in as admin');
   if (!liveStarted) startLive();
 }
 async function signOut() {
@@ -1933,7 +1968,7 @@ async function signOut() {
 function toggleMeMenu() {
   const host = $('#tb-right'); const ex = $('.pop', host); if (ex) { ex.remove(); return; }
   const pop = document.createElement('div'); pop.className = 'pop right';
-  pop.innerHTML = `<div class="hd">${esc(state.reviewer)}</div><button class="item" data-act="edit-me">${ic('user')}Your name for exports${state.me ? ` <span class="n">${esc(state.me)}</span>` : ''}</button><hr><button class="item dim" data-act="signout">${ic('logout')}Sign out</button>`;
+  pop.innerHTML = `<div class="hd">${esc(state.reviewer)}</div><button class="item" data-act="edit-me">${ic('user')}Your name${state.me ? ` <span class="n">${esc(state.me)}</span>` : ''}</button><hr><button class="item dim" data-act="signout">${ic('logout')}Sign out</button>`;
   host.appendChild(pop);
 }
 /* `then` runs after the name is saved — e.g. open the card form the filer was reaching for. */
@@ -1942,15 +1977,21 @@ function openEditMe(then) {
   afterName = then || null;
   const first = !state.me && !!then;
   const el = openLayer('modal', `<div class="modal-card sm"><div class="modal-head"><h4>${first ? 'First, your name' : 'Your name'}</h4>${headBtn}</div>
-    <form class="modal-body" id="me-form"><div class="fld"><label for="m-name">Name</label><input type="text" id="m-name" value="${esc(state.me)}" placeholder="First name is fine" autofocus autocomplete="name"><div class="help">${first ? 'It goes on the card so the admin can follow up. Remembered on this device — you won\'t be asked again.' : 'Goes on the cards you file and on exports you make. Remembered on this device.'}</div></div></form>
+    <form class="modal-body" id="me-form"><div class="fld"><label for="m-name">Name</label><input type="text" id="m-name" value="${esc(state.me)}" placeholder="First name is fine" autofocus autocomplete="name"><div class="help">${first ? 'It goes on the card so the admin can follow up. Remembered on this device — you won\'t be asked again.' : state.reviewer ? 'Goes on exports you make, and the team sees it as “Handled by” on cards assigned to you.' : 'Goes on the cards you file and on exports you make. Remembered on this device.'}</div></div></form>
     <div class="modal-foot"><button class="btn ghost" data-close="1">Cancel</button><button class="btn primary" data-act="save-me">${first ? 'Continue' : 'Save'}</button></div></div>`, { onClose: () => { afterName = null; } });
   $('#me-form', el).addEventListener('submit', e => { e.preventDefault(); saveMe(); });
 }
 function saveMe() {
   const name = $('#m-name').value.trim(); if (!name) { $('#m-name').focus(); return; }
   state.me = name; persistUi(); const next = afterName; afterName = null; closeLayer(); render();
+  if (state.reviewer) store.setMyName(name).then(async () => { await refresh(); render(); }).catch(() => { /* the name still works locally for exports */ });
   if (next) setTimeout(next, 60);
 }
+/* An admin's name is what goes on exports and what the team sees as "Handled by". It is only
+   ever saved when the admin types it (Your name, above) — never pushed from whatever name
+   happens to be remembered on a device, which may be a filer's. A device with no name yet
+   picks up the saved one. Until a name is saved, the team sees one derived from the address. */
+function syncAdminName() { if (state.reviewer && !state.me && store.myName) { state.me = store.myName; persistUi(); } }
 
 /* ---------- Project editor ---------- */
 function openProjectEditor(id) {
@@ -2190,7 +2231,9 @@ const actions = {
     if (state.reviewer) { await store.updateCard(el.dataset.id, { reviewer_note: t, status: 'new' }); closeLayer(); await refresh(); render(); toast('Back to New — it will go out with the next export'); }
     else { await store.updateCard(el.dataset.id, { filer_reply: t, status: 'new' }); closeLayer(); await refresh(); render(); toast('Sent back to the admin'); } },
   't-set-pri': el => { const body = el.closest('.drawer-body'); body.dataset.pri = el.dataset.v; $$('#t-pri button').forEach(b => b.classList.toggle('on', b.dataset.v === el.dataset.v)); },
-  'save-triage': async el => { const body = el.closest('.drawer-body'); await store.updateCard(el.dataset.id, { status: $('#t-status').value, type: $('#t-type').value, priority: body.dataset.pri, reviewer_note: $('#t-note').value.trim() }); closeLayer(); await refresh(); render(); toast('Saved'); },
+  'save-triage': async el => { const body = el.closest('.drawer-body'); const patch = { status: $('#t-status').value, type: $('#t-type').value, priority: body.dataset.pri, reviewer_note: $('#t-note').value.trim() };
+    const asg = $('#t-assignee'); if (asg && asg.value !== asg.dataset.was) patch.assignee_id = asg.value || null;   // only sent when it changed
+    await store.updateCard(el.dataset.id, patch); closeLayer(); await refresh(); render(); toast('Saved'); },
   'delete-card': async el => { const c = await store.getCard(el.dataset.id); if (!confirm(`Delete ${c.display_id}? This can't be undone.`)) return; await store.deleteCard(c.id); state.selection.delete(c.id); closeLayer(); await refresh(); render(); toast(`${esc(c.display_id)} deleted`); },
   'toggle-sel': (el, e) => { e.stopPropagation(); const id = el.dataset.id; state.selection.has(id) ? state.selection.delete(id) : state.selection.add(id); render(); },
   'grp-toggle': el => { const id = el.dataset.pid; state.collapsed.has(id) ? state.collapsed.delete(id) : state.collapsed.add(id); render(); },
@@ -2198,6 +2241,8 @@ const actions = {
   'select-visible': () => { const rows = $$('.trow[data-id]'); const ids = rows.map(r => r.dataset.id); if (ids.every(id => state.selection.has(id))) state.selection.clear(); else ids.forEach(id => state.selection.add(id)); render(); },
   'clear-sel': () => { state.selection.clear(); render(); },
   'row-status': async (el, e) => { e.stopPropagation(); await store.updateCard(el.dataset.id, { status: el.value }); await refresh(); render(); toast(`${esc((await store.getCard(el.dataset.id)).display_id)} → ${esc(stLabel(el.value))}`); },
+  'rf-who': el => { state.rf.who = el.value; state.selection.clear(); persistUi(); render(); },
+  'bulk-assign': async el => { const v = el.value; if (!v) return; const to = v === 'none' ? null : v; for (const id of state.selection) await store.updateCard(id, { assignee_id: to }); const n = state.selection.size; state.selection.clear(); await refresh(); render(); toast(`${n} card${n === 1 ? '' : 's'} → ${to ? esc(asgName(to)) : 'unassigned'}`); },
   'bulk-status': async el => { const s = el.value; if (!s) return; for (const id of state.selection) await store.updateCard(id, { status: s }); const n = state.selection.size; state.selection.clear(); await refresh(); render(); toast(`${n} card${n === 1 ? '' : 's'} → ${esc(stLabel(s))}`); },
   export: () => openExport(),
   reexport: () => { closeLayer(); openExport(true); },
@@ -2317,7 +2362,7 @@ window.addEventListener('unhandledrejection', e => { const m = (e.reason && e.re
     });
   }
   if (state.reviewer) { const v = lsGet('tessa.ui.view', 'cards'); if (['cards', 'review', 'batches', 'projects', 'admins'].includes(v)) state.view = v; const rf = lsGet('tessa.ui.rf', null); if (rf && typeof rf === 'object') state.rf = { ...state.rf, ...rf }; }
-  await refresh(); render();
+  await refresh(); syncAdminName(); render();
   // Arrived by invite link: a signed-in admin has no use for it; anyone else gets the join form.
   if (pendingInvite) { if (state.reviewer) { pendingInvite = null; toast(`You're already signed in as ${esc(state.reviewer)}. Sign out first to use an invite link.`, 7000); } else openInvite(); }
   if (!DEMO && store.recovery) { store.recovery = false; openSetPassword(); }
