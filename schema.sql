@@ -59,6 +59,7 @@ create table if not exists public.cards (
   filer_reply    text not null default '',
   reviewer_note  text not null default '',
   batch_id       uuid,                              -- fk added after batches exists
+  assignee_id    uuid,                              -- the admin handling this card (reviewers.id); fk added after reviewers exists
   agent_report   text not null default '',          -- the agent's report-back line for this card (set when a batch report is applied)
   agent_reported_at timestamptz,
   edited_by      text,
@@ -92,6 +93,8 @@ create table if not exists public.batches (
 alter table public.batches add column if not exists cancelled_at timestamptz;
 alter table public.cards add column if not exists agent_report text not null default '';
 alter table public.cards add column if not exists agent_reported_at timestamptz;
+-- Existing installs (added 18 Dec 2026):
+alter table public.cards add column if not exists assignee_id uuid;
 
 alter table public.cards
   drop constraint if exists cards_batch_id_fkey,
@@ -102,6 +105,8 @@ alter table public.cards
 -- the admins who may add and remove other admins from the Admins screen.
 create table if not exists public.reviewers (
   email           text primary key check (email = lower(email)),
+  id              uuid not null default gen_random_uuid(),   -- stable handle for cards.assignee_id; the address never goes on a card
+  name            text,                 -- display name the team sees ("Handled by ..."); null = derived from the address
   owner           boolean not null default false,
   user_id         uuid,                 -- the auth user that claimed this row; null = not joined yet
   invite_hash     text,                 -- sha256 of the pending invite code; the code itself is never stored
@@ -118,6 +123,15 @@ alter table public.reviewers add column if not exists added_by       text;
 alter table public.reviewers add column if not exists added_at       timestamptz;
 alter table public.reviewers alter column added_at set default now();
 create unique index if not exists reviewers_user_idx on public.reviewers(user_id) where user_id is not null;
+-- Assignee (added 18 Dec 2026): a card points at an admin by reviewers.id. Removing
+-- the admin unassigns their cards; resetting their sign-in keeps them.
+alter table public.reviewers add column if not exists id   uuid not null default gen_random_uuid();
+alter table public.reviewers add column if not exists name text;
+create unique index if not exists reviewers_id_idx on public.reviewers(id);
+alter table public.cards
+  drop constraint if exists cards_assignee_fkey,
+  add constraint cards_assignee_fkey foreign key (assignee_id) references public.reviewers(id) on delete set null;
+create index if not exists cards_assignee_idx on public.cards(assignee_id);
 
 -- Team passphrase lives here. No API policies at all: nothing reads it but has_key().
 create table if not exists public.settings (
@@ -211,7 +225,8 @@ begin
   if tg_op = 'INSERT' then
     if new.status <> 'new' or new.batch_id is not null or new.reviewer_note <> ''
        or new.edited_by is not null or new.original is not null or new.moved_from is not null
-       or new.filer_reply <> '' or new.agent_report <> '' or new.agent_reported_at is not null then
+       or new.filer_reply <> '' or new.agent_report <> '' or new.agent_reported_at is not null
+       or new.assignee_id is not null then
       raise exception 'filers can only add new, untriaged cards';
     end if;
     return new;
@@ -227,6 +242,7 @@ begin
      or new.edited_by is distinct from old.edited_by or new.edited_at is distinct from old.edited_at
      or new.original is distinct from old.original or new.moved_from is distinct from old.moved_from
      or new.agent_report is distinct from old.agent_report or new.agent_reported_at is distinct from old.agent_reported_at
+     or new.assignee_id is distinct from old.assignee_id
      or new.created_at is distinct from old.created_at then
     raise exception 'only the reviewer can change that';
   end if;
@@ -428,6 +444,35 @@ begin
   return jsonb_build_object('error', jsonb_build_object('http_code', 403,
     'message', 'Tessa accounts are by invite only. Open the invite link you were sent and use the address it was made for.'));
 end $$;
+
+-- ---------- Assignee ----------
+-- Who a card can be assigned to, and the name to show for them. Readable by the
+-- whole team (passphrase or admin) so filers can see "Handled by ...". It gives
+-- out a name and an opaque id, never an address.
+create or replace function public.assignees()
+returns table (id uuid, name text)
+language sql stable security definer set search_path = public as $$
+  select r.id,
+         coalesce(nullif(btrim(r.name), ''), initcap(regexp_replace(split_part(r.email, '@', 1), '[._+-].*$', '')))
+    from public.reviewers r
+   where r.user_id is not null and public.has_access()
+   order by 2;
+$$;
+
+-- An admin sets the name the team sees for them. Their own row only.
+create or replace function public.admin_set_my_name(p_name text)
+returns text language plpgsql security definer set search_path = public as $$
+declare v_name text := nullif(left(btrim(regexp_replace(coalesce(p_name, ''), '[[:space:]]+', ' ', 'g')), 40), '');
+begin
+  if not public.is_reviewer() then raise exception 'Only an admin can set an admin name.'; end if;
+  update public.reviewers set name = v_name
+   where email = lower(coalesce(auth.jwt() ->> 'email', '')) and user_id = auth.uid();
+  return v_name;
+end $$;
+
+revoke execute on function public.admin_set_my_name(text)            from public, anon;
+grant  execute on function public.admin_set_my_name(text)            to authenticated;
+grant  execute on function public.assignees()                        to anon, authenticated;
 
 revoke execute on function public.admin_list()                       from public, anon;
 revoke execute on function public.admin_invite(text, boolean)        from public, anon;
