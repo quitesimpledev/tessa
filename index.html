@@ -340,6 +340,32 @@ svg.i.lg { width: 18px; height: 18px; }
 .prow .cnts { font-size: 12px; color: var(--fg-3); font-variant-numeric: tabular-nums; }
 .prow.off .name { color: var(--fg-3); }
 
+/* ---------- Admins ---------- */
+.adrow { display: grid; grid-template-columns: minmax(0,1fr) 84px 240px 36px; gap: 14px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); min-height: 56px; }
+.adrow:last-child { border-bottom: 0; border-radius: 0 0 9px 9px; }
+.list.adlist { overflow: visible; }   /* the row menus open past the list's edge */
+.adlist .adrow:first-child { border-radius: 9px 9px 0 0; }
+.adrow.thead { min-height: 32px; background: var(--bg); }
+.adrow .who { min-width: 0; }
+.adrow .em { font-weight: 500; color: var(--fg-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+.adrow .em .addr { overflow: hidden; text-overflow: ellipsis; }
+.adrow .sub { font-size: 12px; color: var(--fg-3); margin-top: 2px; }
+.adrow .stat { font-size: 12px; color: var(--fg-3); display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.adrow .acts { position: relative; justify-self: end; }
+.adrow.pending .em .addr { color: var(--fg-2); }
+.you-tag { font-size: 10px; font-weight: 600; color: var(--fg-3); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; letter-spacing: .04em; text-transform: uppercase; flex-shrink: 0; }
+.role-owner { background: var(--accent-soft); color: var(--accent-text); }
+.role-admin { background: var(--bg-3); color: var(--fg-2); }
+.role-owner::before, .role-admin::before { display: none; }
+.linkbox { display: flex; gap: 8px; align-items: stretch; }
+.linkbox input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-1); color: var(--fg-1); font-family: var(--font-mono); font-size: 12px; }
+.linkbox input:focus { outline: 0; border-color: var(--accent); }
+.form-msg { font-size: 12.5px; line-height: 1.45; color: var(--fg-2); }
+.form-msg:empty { display: none; }
+.form-msg.bad { color: var(--danger); }
+.form-msg a { color: var(--accent-text); }
+.plain-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5; color: var(--fg); }
+
 /* ---------- Forms ---------- */
 .fld { display: flex; flex-direction: column; gap: 6px; }
 .fld > label:not(.drop) { font-size: 12px; font-weight: 600; color: var(--fg-2); display: flex; gap: 6px; align-items: baseline; }
@@ -486,6 +512,7 @@ pre.md .fh { color: var(--accent-text); }
 .toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 100; pointer-events: none; align-items: center; }
 .toast { background: var(--bg-4); border: 1px solid var(--border-2); color: var(--fg-1); padding: 9px 14px; border-radius: 8px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: toast-in .18s ease-out; display: flex; gap: 8px; align-items: center; white-space: nowrap; }
 .toast .idm { color: var(--accent-text); }
+.toast.wrap { white-space: normal; max-width: min(92vw, 520px); line-height: 1.4; align-items: flex-start; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 .fab { display: none; }
@@ -524,6 +551,9 @@ pre.md .fh { color: var(--accent-text); }
   .prow .hlt, .prow > span:nth-child(3) { display: none; }
   .brow { grid-template-columns: 64px minmax(0,1fr) auto; padding: 12px; gap: 10px; }
   .prow .cnts { display: none; }
+  .adrow { grid-template-columns: minmax(0,1fr) 36px; grid-template-areas: "who acts" "role acts" "stat acts"; row-gap: 6px; padding: 12px; }
+  .adrow .who { grid-area: who; } .adrow .rolecol { grid-area: role; } .adrow .stat { grid-area: stat; } .adrow .acts { grid-area: acts; align-self: start; }
+  .adrow.thead { display: none; }
   .two { grid-template-columns: 1fr; }
   .kv { grid-template-columns: 84px minmax(0,1fr); }
   .selbar { bottom: 12px; padding: 8px 8px 8px 12px; gap: 8px; }
@@ -629,6 +659,10 @@ const I = {
   package: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
   help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
   clipboard: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  more: '<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2"/><path d="M16 7l3 3"/>',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 
@@ -650,6 +684,7 @@ const daysAgo = (n, h = 10) => { const d = new Date(); d.setDate(d.getDate() - n
 const pad3 = n => String(n).padStart(3, '0');
 function toast(html, ms = 2600) {
   const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = html;
+  if (el.textContent.length > 60) el.classList.add('wrap');   // long messages wrap instead of running off a phone screen
   $('#toasts').appendChild(el); setTimeout(() => el.remove(), ms);
 }
 function lsGet(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
@@ -753,6 +788,40 @@ class LocalStore {
     bs[i] = { ...bs[i], ...patch }; this.s('batches', bs); return bs[i];
   }
   async changeSignature() { const cs = this.g('cards', []); return `${cs.length}|${cs.reduce((m, c) => c.updated_at > m ? c.updated_at : m, '')}|${this.g('batches', []).length}`; }
+  /* admins — a pretend list, so the Admins screen and the invite link can be tried in demo mode.
+     Whoever is signed in is an owner here; the real rules live in schema.sql (admin_* functions). */
+  get owner() { return true; }
+  admins() {
+    return this.g('admins', [
+      { email: 'lucia@example.com', owner: true, status: 'joined', added_by: null, added_at: null, invite_expires: null, last_sign_in_at: daysAgo(1) },
+      { email: 'marta@example.com', owner: false, status: 'joined', added_by: 'lucia@example.com', added_at: daysAgo(20), invite_expires: null, last_sign_in_at: daysAgo(3) },
+      { email: 'diego@example.com', owner: false, status: 'invited', added_by: 'lucia@example.com', added_at: daysAgo(2), invite_expires: daysAgo(-5), last_sign_in_at: null, code: 'demo-invite-diego' },
+    ]);
+  }
+  async listAdmins(me) {
+    const as = this.admins();
+    if (me && !as.find(a => a.email === me)) { as.unshift({ email: me, owner: true, status: 'joined', added_by: null, added_at: null, invite_expires: null, last_sign_in_at: new Date().toISOString() }); this.s('admins', as); }
+    return as.map(a => ({ ...a, status: a.status === 'invited' && a.invite_expires < new Date().toISOString() ? 'expired' : a.status }))
+      .sort((a, b) => (b.owner - a.owner) || a.email.localeCompare(b.email));
+  }
+  async inviteAdmin(email, owner, me) {
+    const as = this.admins(); const a = as.find(x => x.email === email);
+    if (a && a.status === 'joined') throw new Error(`${email} is already an admin.`);
+    const code = uid() + uid(); const patch = { status: 'invited', invite_expires: new Date(Date.now() + 7 * 864e5).toISOString(), code };
+    if (a) Object.assign(a, patch); else as.push({ email, owner: !!owner, added_by: me || null, added_at: new Date().toISOString(), last_sign_in_at: null, ...patch });
+    this.s('admins', as); return code;
+  }
+  async resetAdmin(email) {
+    const as = this.admins(); const a = as.find(x => x.email === email); if (!a) throw new Error(`${email} is not on the admin list.`);
+    const code = uid() + uid(); Object.assign(a, { status: 'invited', invite_expires: new Date(Date.now() + 7 * 864e5).toISOString(), code, last_sign_in_at: null }); this.s('admins', as); return code;
+  }
+  async removeAdmin(email) { this.s('admins', this.admins().filter(a => a.email !== email)); return true; }
+  async setAdminOwner(email, owner) { const as = this.admins(); const a = as.find(x => x.email === email); if (a) { a.owner = !!owner; this.s('admins', as); } }
+  async acceptInvite(email, password, code) {
+    const as = this.admins(); const a = as.find(x => x.email === email && x.status === 'invited' && x.code === code && x.invite_expires > new Date().toISOString());
+    if (!a) throw new Error("That invite link isn't valid for this address, or it has expired. Ask whoever sent it for a new one.");
+    Object.assign(a, { status: 'joined', code: null, invite_expires: null, last_sign_in_at: new Date().toISOString() }); this.s('admins', as); return email;
+  }
   seeded() { return this.g('seedv', 0) >= SEED_V; }
   async seed() {
     const P = (id, name, prefix, repo, content_path, agent_notes, seq, stage = 'alpha', health = []) => ({ id, name, prefix, repo, content_path, agent_notes, seq, active: true, stage, health });
@@ -946,20 +1015,43 @@ class SupabaseStore {
     const { data: { session } } = await this.sb.auth.getSession(); if (!session || !session.user || !session.user.email) return null;
     const email = session.user.email.toLowerCase(); return (await this.isReviewer(email)) ? email : null;
   }
-  async isReviewer(email) { const rows = await this.q(this.sb.from('reviewers').select('email').eq('email', email)); return rows.length > 0; }
+  /* The row is only readable once this login is linked to it (see is_reviewer() in schema.sql). `owner` rides along. */
+  async isReviewer(email) { const rows = await this.q(this.sb.from('reviewers').select('*').eq('email', email)); this.owner = rows.length > 0 && !!rows[0].owner; return rows.length > 0; }
   /* Email + password. Magic links were dropped: the free tier's email quota is a few
      messages an hour, which is one lockout away with two reviewers on new devices. */
   async signInPassword(email, password) { await this.q(this.sb.auth.signInWithPassword({ email, password })); return this.currentReviewer(); }
   async requestReset(email) { await this.q(this.sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname })); }
   async setPassword(password) { await this.q(this.sb.auth.updateUser({ password })); }
-  async signOut() { await this.sb.auth.signOut(); }
+  async signOut() { this.owner = false; await this.sb.auth.signOut(); }
+  /* admins — owners only. Every change goes through the admin_* functions in schema.sql,
+     which check for an owner themselves; the reviewers table has no write policy. */
+  async listAdmins() { return this.q(this.sb.rpc('admin_list')); }
+  async inviteAdmin(email, owner) { return this.q(this.sb.rpc('admin_invite', { p_email: email, p_owner: !!owner })); }
+  async resetAdmin(email) { return this.q(this.sb.rpc('admin_reset', { p_email: email })); }
+  async removeAdmin(email) { return this.q(this.sb.rpc('admin_remove', { p_email: email })); }
+  async setAdminOwner(email, owner) { return this.q(this.sb.rpc('admin_set_owner', { p_email: email, p_owner: !!owner })); }
+  /* Invite link: make the login (or sign in, when this address already has one), then claim
+     the admin row with the code. The claim is what grants access — an account alone gets nothing. */
+  async acceptInvite(email, password, code) {
+    const { data, error } = await this.sb.auth.signUp({ email, password, options: { data: { invite: code } } });
+    const exists = (error && /already|registered|exists/i.test(error.message || '')) || (!error && data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0);
+    if (exists) {
+      const r = await this.sb.auth.signInWithPassword({ email, password });
+      if (r.error) throw new Error('This address already has a Tessa password. Enter that one here to rejoin, or ask the owner to reset your sign-in.');
+    } else if (error) throw new Error(error.message || String(error));
+    else if (!data.session) throw new Error('CONFIRM');   // the project has "Confirm email" on: no session until the emailed link is opened
+    const ok = await this.q(this.sb.rpc('admin_claim', { p_code: code }));
+    if (!ok) { await this.signOut(); throw new Error("That invite link isn't valid for this address, or it has expired. Ask whoever sent it for a new one."); }
+    try { await this.sb.auth.updateUser({ data: { invite: null } }); } catch (e) { /* tidy-up only */ }
+    return this.currentReviewer();
+  }
 }
 const DEMO = !(CONFIG.supabaseUrl && CONFIG.supabaseAnonKey);
 const store = DEMO ? new LocalStore() : new SupabaseStore(CONFIG);
 
 /* ---------- App state ---------- */
 const state = {
-  view: 'cards',            // cards | review | projects
+  view: 'cards',            // cards | review | batches | projects | admins (owners only)
   projectId: lsGet('tessa.ui.project', null),
   me: lsGet('tessa.ui.me', ''),
   reviewer: lsGet('tessa.ui.reviewer', null),   // email or null
@@ -968,8 +1060,11 @@ const state = {
   q: { cards: '', review: '', chooser: '' },   // search boxes survive re-renders
   selection: new Set(),
   collapsed: new Set(),     // app groups folded on the Review screen (this session only)
-  cache: { projects: [], cards: [], index: [], shotCounts: {}, attCounts: {}, batches: [] },
+  cache: { projects: [], cards: [], index: [], shotCounts: {}, attCounts: {}, batches: [], admins: [], adminsErr: '' },
 };
+/* Owners are the admins who may add and remove admins. The database decides (is_owner() in
+   schema.sql); this only hides what a plain admin can't use anyway. */
+const isOwner = () => !!state.reviewer && !!store.owner;
 function persistUi() { lsSet('tessa.ui.project', state.projectId); lsSet('tessa.ui.me', state.me); lsSet('tessa.ui.view', state.view); lsSet('tessa.ui.rf', state.rf); if (DEMO) lsSet('tessa.ui.reviewer', state.reviewer); }
 async function refresh() {
   state.cache.projects = await store.listProjects();
@@ -988,6 +1083,9 @@ async function refresh() {
   state.cache.shotCounts = await store.shotCounts();
   state.cache.attCounts = await store.attCounts();
   state.cache.batches = state.reviewer ? await store.listBatches() : [];
+  // The admin list is a side dish: if it can't be read, the rest of the page still works and the Admins screen says why.
+  state.cache.admins = []; state.cache.adminsErr = '';
+  if (isOwner()) { try { state.cache.admins = (await store.listAdmins(state.reviewer)) || []; } catch (e) { state.cache.adminsErr = e.message || String(e); } }
   liveSig = null; // our own change; re-baseline so the poll doesn't reload again for it
 }
 let liveSig = null, liveBusy = false, livePending = false;   // live-poll state (see Live updates)
@@ -999,7 +1097,8 @@ const openCount = pid => state.cache.index.filter(c => c.project_id === pid && i
 function render() {
   const app = $('#app');
   if (!state.reviewer && !['cards'].includes(state.view)) state.view = 'cards';
-  const views = { review: renderReview, projects: renderProjects, batches: renderBatches };
+  if (state.view === 'admins' && !isOwner()) state.view = 'review';
+  const views = { review: renderReview, projects: renderProjects, batches: renderBatches, admins: renderAdmins };
   app.innerHTML = `${renderTopbar()}<main class="page" id="main">${(views[state.view] || renderCards)()}</main>`;
   restoreSearch();
 }
@@ -1027,10 +1126,11 @@ function renderTopbar() {
       <button data-act="view" data-v="review" class="${state.view === 'review' ? 'on' : ''}">${ic('table')}<span class="txt">Review</span></button>
       <button data-act="view" data-v="batches" class="${state.view === 'batches' ? 'on' : ''}">${ic('package')}<span class="txt">Batches</span></button>
       <button data-act="view" data-v="projects" class="${state.view === 'projects' ? 'on' : ''}">${ic('folder')}<span class="txt">Projects</span></button>
+      ${isOwner() ? `<button data-act="view" data-v="admins" class="${state.view === 'admins' ? 'on' : ''}">${ic('users')}<span class="txt">Admins</span></button>` : ''}
     </nav>` : '';
   const me = state.me || 'Your name';
   const right = rev
-    ? `<button class="me-btn" data-act="me-menu" title="${esc(state.reviewer)}"><span class="avatar rev">${esc((state.reviewer || 'R')[0].toUpperCase())}</span><span class="nm">${esc(state.reviewer.split('@')[0])}</span><span class="role">Admin</span>${ic('chev')}</button>`
+    ? `<button class="me-btn" data-act="me-menu" title="${esc(state.reviewer)}"><span class="avatar rev">${esc((state.reviewer || 'R')[0].toUpperCase())}</span><span class="nm">${esc(state.reviewer.split('@')[0])}</span><span class="role">${isOwner() ? 'Owner' : 'Admin'}</span>${ic('chev')}</button>`
     : `<button class="me-btn" data-act="filer-menu" title="Your name · admin sign in"><span class="avatar">${esc((state.me || '?')[0].toUpperCase())}</span><span class="nm">${esc(me)}</span>${ic('chev')}</button>`;
   return `<header class="topbar">
     <a class="wordmark" href="#" data-act="view" data-v="cards"><span>Tessa<span class="dot">.</span></span>${DEMO ? '<span class="demo">demo</span>' : ''}</a>
@@ -1241,6 +1341,111 @@ function renderProjects() {
         </div>`; }).join('')}
     </div>`;
 }
+
+/* ---------- Admins (owners) ----------
+   An owner adds an address and gets a one-time invite link to pass on by hand — Tessa sends
+   no email. The invited person opens the link, types that address and picks a password; the
+   database then links their login to the admin row (admin_claim() in schema.sql). */
+const INVITE_DAYS = 7;
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const inviteUrl = code => location.href.split('#')[0] + '#invite=' + encodeURIComponent(code);
+const lowerDay = s => /^(Today|Yesterday)$/.test(s) ? s.toLowerCase() : s;
+function daysLeft(iso) { return Math.max(0, Math.ceil((new Date(iso) - Date.now()) / 864e5)); }
+function adminStatusHtml(a) {
+  if (a.status === 'joined') return `<span class="badge st-implemented">Joined</span><span>${a.last_sign_in_at ? 'Last sign-in ' + lowerDay(fmtDate(a.last_sign_in_at)) : 'Has a sign-in'}</span>`;
+  if (a.status === 'invited') { const d = daysLeft(a.invite_expires); return `<span class="badge st-in_progress">Invited</span><span>${d ? `Link good for ${d} more day${d === 1 ? '' : 's'}` : 'Link expires today'}</span>`; }
+  if (a.status === 'expired') return `<span class="badge st-needs_info">Invite expired</span><span>Make a new link from the menu</span>`;
+  return `<span class="badge st-rejected">No sign-in yet</span><span>Make an invite link from the menu</span>`;
+}
+function adminRowHtml(a) {
+  const mine = a.email === state.reviewer; const joined = a.status === 'joined';
+  const added = a.added_at ? `Added ${lowerDay(fmtDate(a.added_at))}${a.added_by ? ' by ' + esc(a.added_by.split('@')[0]) : ''}` : '';
+  return `<div class="adrow ${joined ? '' : 'pending'}">
+    <div class="who"><div class="em"><span class="addr">${esc(a.email)}</span>${mine ? '<span class="you-tag">You</span>' : ''}</div>${added ? `<div class="sub">${added}</div>` : ''}</div>
+    <span class="rolecol"><span class="badge ${a.owner ? 'role-owner' : 'role-admin'}">${a.owner ? 'Owner' : 'Admin'}</span></span>
+    <div class="stat">${adminStatusHtml(a)}</div>
+    <div class="acts">${mine ? '' : `<button class="icon-btn" data-act="ad-menu" data-email="${esc(a.email)}" aria-label="Actions for ${esc(a.email)}" title="Actions">${ic('more')}</button>`}</div>
+  </div>`;
+}
+function renderAdmins() {
+  const as = state.cache.admins; const err = state.cache.adminsErr;
+  return `
+    <div class="page-head">
+      <div><h1>Admins</h1><div class="sub">Admins triage, edit and export. Owners can also add and remove admins. A new admin joins with a one-time link that you send them yourself.</div></div>
+      <div class="actions"><button class="btn primary" data-act="ad-add">${ic('plus')}Add admin</button></div>
+    </div>
+    ${err ? `<div class="callout warn" style="margin-bottom:12px"><span><b>The admin list couldn't be loaded.</b> ${esc(err)}</span></div>` : ''}
+    <div class="list adlist">
+      <div class="adrow thead"><span class="eyebrow" style="font-size:10px">Admin</span><span class="eyebrow" style="font-size:10px">Role</span><span class="eyebrow" style="font-size:10px">Sign-in</span><span></span></div>
+      ${as.length ? as.map(adminRowHtml).join('') : (err ? '' : `<div class="empty"><b>No admins listed</b>Add one to get an invite link.</div>`)}
+    </div>
+    <button class="btn primary fab" data-act="ad-add">${ic('plus')}Add admin</button>`;
+}
+function toggleAdminMenu(btn) {
+  const host = btn.parentElement; const open = $('.pop', host); $$('.pop').forEach(p => p.remove()); if (open) return;
+  const a = state.cache.admins.find(x => x.email === btn.dataset.email); if (!a) return;
+  const d = `data-email="${esc(a.email)}"`; const joined = a.status === 'joined';
+  const pop = document.createElement('div'); pop.className = 'pop right';
+  pop.innerHTML = `<div class="hd">${esc(a.email)}</div>
+    ${joined ? `<button class="item" data-act="ad-reset" ${d}>${ic('key')}Reset sign-in…</button>` : `<button class="item" data-act="ad-link" ${d}>${ic('link')}New invite link</button>`}
+    <button class="item" data-act="ad-owner" ${d} data-on="${a.owner ? '' : '1'}">${ic('users')}${a.owner ? 'Remove owner role' : 'Make owner'}</button>
+    <hr><button class="item" data-act="ad-remove" ${d} style="color:var(--danger)">${ic('trash')}Remove…</button>`;
+  host.appendChild(pop);
+}
+function openAddAdmin() {
+  $$('.pop').forEach(p => p.remove());
+  const el = openLayer('modal', `<div class="modal-card sm">
+    <div class="modal-head"><h4>Add an admin</h4>${headBtn}</div>
+    <form class="modal-body" id="addadmin-form" novalidate>
+      <div class="fld" id="aa-fld"><label for="aa-email">Their email</label><input type="email" id="aa-email" placeholder="name@example.com" autofocus autocomplete="off"><div class="help">You get a one-time link to send them. Tessa doesn't email it for you.</div><div class="errmsg">That doesn't look like an email address.</div></div>
+      <div class="toggle-row"><div><div class="toggle-row-title">Owner</div><div class="toggle-row-sub">Can also add and remove admins. Leave off for someone who only triages.</div></div><label class="switch"><input type="checkbox" id="aa-owner"><span class="switch-track"><span class="switch-thumb"></span></span></label></div>
+      <div class="form-msg bad" id="aa-msg"></div>
+      <button type="submit" class="sr">Create invite link</button>
+    </form>
+    <div class="modal-foot"><button class="btn ghost" data-close="1">Cancel</button><button class="btn primary" data-act="ad-invite" id="aa-go">${ic('link')}Create invite link</button></div>
+  </div>`);
+  $('#addadmin-form', el).addEventListener('submit', e => { e.preventDefault(); inviteAdmin(); });
+}
+async function inviteAdmin() {
+  const email = $('#aa-email').value.trim().toLowerCase(); const ok = EMAIL_RE.test(email);
+  $('#aa-fld').classList.toggle('err', !ok); if (!ok) return;
+  const go = $('#aa-go'); go.disabled = true; $('#aa-msg').textContent = '';
+  try { const code = await store.inviteAdmin(email, $('#aa-owner').checked, state.reviewer); closeLayer(); await refresh(); render(); showInviteLink(email, code); }
+  catch (e) { $('#aa-msg').textContent = e.message; go.disabled = false; }
+}
+/* The code exists in the clear only here: the database keeps a hash, so the link can't be shown twice. */
+function showInviteLink(email, code) {
+  const until = new Date(Date.now() + INVITE_DAYS * 864e5).toISOString();
+  openLayer('modal', `<div class="modal-card sm" style="width:min(520px,100%)">
+    <div class="modal-head"><h4>Invite link for ${esc(email)}</h4>${headBtn}</div>
+    <div class="modal-body">
+      <div class="linkbox"><input type="text" id="il-url" readonly value="${esc(inviteUrl(code))}" aria-label="Invite link"><button class="btn primary" data-act="copy-invite">${ic('copy')}Copy</button></div>
+      <ol class="plain-list">
+        <li>Send this link to <b style="color:var(--fg-1)">${esc(email)}</b> yourself — a message or an email. Tessa doesn't send it.</li>
+        <li>They open it, type that same address and choose a password. That signs them in as an admin.</li>
+        <li>It works once, for that address only, until ${fmtDate(until, true)}.</li>
+      </ol>
+      <div class="form-msg">This is the only time the link is shown. If it gets lost, make a new one from the admin's menu — the old one stops working.</div>
+    </div>
+    <div class="modal-foot"><button class="btn primary" data-close="1">Done</button></div>
+  </div>`);
+}
+async function copyInvite() {
+  const inp = $('#il-url'); if (!inp) return;
+  try { await navigator.clipboard.writeText(inp.value); } catch (e) { inp.focus(); inp.select(); document.execCommand('copy'); }
+  toast(`${ic('check')}Invite link copied`);
+}
+/* A small yes/no dialog for the two actions that take something away (remove, reset). */
+let confirmFn = null;
+function openConfirm(o, fn) {
+  $$('.pop').forEach(p => p.remove()); confirmFn = fn;
+  openLayer('modal', `<div class="modal-card sm">
+    <div class="modal-head"><h4>${esc(o.title)}</h4>${headBtn}</div>
+    <div class="modal-body" style="font-size:13px;line-height:1.55;color:var(--fg)">${o.body}</div>
+    <div class="modal-foot"><button class="btn ghost" data-close="1">Cancel</button><button class="btn ${o.danger ? 'danger' : 'primary'}" data-act="confirm-yes">${esc(o.cta)}</button></div>
+  </div>`, { onClose: () => { confirmFn = null; } });
+}
+async function adminAction(fn) { try { await fn(); } catch (e) { toast(esc(e.message || String(e)), 7000); } }
 
 /* ---------- Batches (reviewer) ---------- */
 function batchProjects(b) {
@@ -1625,31 +1830,77 @@ function openSignin() {
     <form class="modal-body" id="signin-form">
       <div class="fld" id="email-fld"><label for="s-email">Email</label><input type="email" id="s-email" placeholder="you@example.com" autofocus autocomplete="username"><div class="errmsg">That doesn't look like an email address.</div></div>
       <div class="fld" id="pw-fld"><label for="s-pw">Password</label><input type="password" id="s-pw" autocomplete="current-password"><div class="help">${DEMO ? 'Demo mode — any password works.' : 'Only addresses on the admin list get in. Stays signed in on this device.'}</div><div class="errmsg">Enter your password.</div></div>
+      <div class="form-msg" id="s-hint"></div>
+      <div class="form-msg">${DEMO ? '' : '<a href="#" data-act="forgot-pw">Forgot password?</a> · '}New admin? Open the invite link you were sent.</div>
       <button type="submit" class="sr">Sign in</button>
     </form>
-    <div class="modal-foot"><span class="left" id="s-hint">${DEMO ? '' : '<a href="#" data-act="forgot-pw">Forgot password?</a>'}</span><button class="btn ghost" data-close="1">Cancel</button><button class="btn primary" data-act="signin-next" id="s-next">${ic('user')}Sign in</button></div>
+    <div class="modal-foot"><button class="btn ghost" data-close="1">Cancel</button><button class="btn primary" data-act="signin-next" id="s-next">${ic('user')}Sign in</button></div>
   </div>`);
   $('#signin-form', el).addEventListener('submit', e => { e.preventDefault(); signinNext(); });
 }
+/* Messages sit in the form body (not the footer) so they also show on phones. */
+function signinMsg(text, bad = true) { const h = $('#s-hint'); if (h) { h.textContent = text; h.classList.toggle('bad', bad); } }
 async function signinNext() {
-  const email = $('#s-email').value.trim().toLowerCase(); const pw = $('#s-pw').value; const next = $('#s-next'); const hint = $('#s-hint');
-  const okEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
+  const email = $('#s-email').value.trim().toLowerCase(); const pw = $('#s-pw').value; const next = $('#s-next');
+  const okEmail = EMAIL_RE.test(email);
   $('#email-fld').classList.toggle('err', !okEmail); $('#pw-fld').classList.toggle('err', !pw);
   if (!okEmail || !pw) return;
   if (DEMO) { finishSignin(email); return; }
-  next.disabled = true; next.textContent = 'Signing in…';
+  next.disabled = true; next.textContent = 'Signing in…'; signinMsg('', false);
   try {
     const who = await store.signInPassword(email, pw);
-    if (!who) { await store.signOut(); hint.textContent = "That address isn't on the admin list."; next.disabled = false; next.innerHTML = `${ic('user')}Sign in`; return; }
+    if (!who) { await store.signOut(); signinMsg("That address isn't set up as an admin. If you were sent an invite link, open it to finish joining."); next.disabled = false; next.innerHTML = `${ic('user')}Sign in`; return; }
     finishSignin(who);
-  } catch (e) { hint.textContent = /invalid/i.test(e.message) ? 'Wrong email or password.' : e.message; next.disabled = false; next.innerHTML = `${ic('user')}Sign in`; }
+  } catch (e) { signinMsg(/invalid/i.test(e.message) ? 'Wrong email or password.' : e.message); next.disabled = false; next.innerHTML = `${ic('user')}Sign in`; }
 }
 /* Forgot password: one email (rate-limited), the link comes back here as a PASSWORD_RECOVERY event. */
 async function forgotPassword() {
-  const email = $('#s-email').value.trim().toLowerCase(); const hint = $('#s-hint');
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('#email-fld').classList.add('err'); return; }
-  hint.textContent = 'Sending…';
-  try { await store.requestReset(email); hint.textContent = `Reset link sent to ${email}. Open it on this device.`; } catch (e) { hint.textContent = 'Could not send: ' + e.message; }
+  const email = $('#s-email').value.trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) { $('#email-fld').classList.add('err'); return; }
+  signinMsg('Sending…', false);
+  try { await store.requestReset(email); signinMsg(`If ${email} has a sign-in, a reset link is on its way. Open it on this device. No email? Ask an owner to reset your sign-in.`, false); } catch (e) { signinMsg('Could not send: ' + e.message); }
+}
+
+/* ---------- Invite link (a new admin joining) ----------
+   The link is …/#invite=CODE. The code is lifted off the address bar at load and kept only
+   in memory; the address it belongs to is not in the link — the invited person types it. */
+let pendingInvite = null;
+(function takeInviteFromUrl() {
+  const m = /[#&]invite=([^&]+)/.exec(location.hash || ''); if (!m) return;
+  try { pendingInvite = decodeURIComponent(m[1]); } catch (e) { pendingInvite = m[1]; }
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { try { location.hash = ''; } catch (e2) { /* leave it */ } }
+})();
+function openInvite() {
+  closeAll();
+  const el = openLayer('modal', `<div class="modal-card sm">
+    <div class="modal-head"><h4>Join Tessa as an admin</h4>${headBtn}</div>
+    <form class="modal-body" id="invite-form" novalidate>
+      <div class="form-msg">You've been invited to help triage cards. Type the address the invite was made for and choose a password — that's your sign-in from now on.</div>
+      <div class="fld" id="iv-email-fld"><label for="iv-email">Your email</label><input type="email" id="iv-email" placeholder="you@example.com" autofocus autocomplete="username"><div class="errmsg">That doesn't look like an email address.</div></div>
+      <div class="fld" id="iv-pw-fld"><label for="iv-pw1">Choose a password</label><input type="password" id="iv-pw1" autocomplete="new-password"><div class="help">At least 8 characters.</div><div class="errmsg">At least 8 characters, and both fields the same.</div></div>
+      <div class="fld"><label for="iv-pw2">Again</label><input type="password" id="iv-pw2" autocomplete="new-password"></div>
+      <div class="form-msg bad" id="iv-msg"></div>
+      <button type="submit" class="sr">Join</button>
+    </form>
+    <div class="modal-foot"><button class="btn ghost" data-close="1">Not now</button><button class="btn primary" data-act="invite-join" id="iv-go">${ic('check')}Join</button></div>
+  </div>`);
+  $('#invite-form', el).addEventListener('submit', e => { e.preventDefault(); joinWithInvite(); });
+}
+async function joinWithInvite() {
+  const email = $('#iv-email').value.trim().toLowerCase(); const a = $('#iv-pw1').value, b = $('#iv-pw2').value; const go = $('#iv-go'), msg = $('#iv-msg');
+  const okEmail = EMAIL_RE.test(email), okPw = a.length >= 8 && a === b;
+  $('#iv-email-fld').classList.toggle('err', !okEmail); $('#iv-pw-fld').classList.toggle('err', !okPw);
+  if (!okEmail || !okPw || !pendingInvite) return;
+  go.disabled = true; go.textContent = 'Joining…'; msg.textContent = ''; msg.classList.add('bad');
+  try {
+    const who = await store.acceptInvite(email, a, pendingInvite);
+    if (!who) throw new Error("That invite link isn't valid for this address, or it has expired. Ask whoever sent it for a new one.");
+    pendingInvite = null; await finishSignin(who);
+  } catch (e) {
+    if (e.message === 'CONFIRM') { msg.classList.remove('bad'); msg.textContent = 'Password saved. One more step: open the confirmation email that was just sent to you, then open your invite link again and enter the same password.'; }
+    else msg.textContent = e.message || String(e);
+    go.disabled = false; go.innerHTML = `${ic('check')}Join`;
+  }
 }
 function openSetPassword() {
   closeAll();
@@ -1959,6 +2210,24 @@ const actions = {
   'new-project': () => openProjectEditor(null),
   'edit-project': el => openProjectEditor(el.dataset.id),
   'save-project': el => saveProject(el.dataset.id || null),
+  /* Admins (owners). The database refuses all of these for anyone who isn't an owner. */
+  'ad-add': () => openAddAdmin(),
+  'ad-invite': () => inviteAdmin(),
+  'ad-menu': el => toggleAdminMenu(el),
+  'copy-invite': () => copyInvite(),
+  'invite-join': () => joinWithInvite(),
+  'confirm-yes': async el => { const fn = confirmFn; confirmFn = null; el.disabled = true; closeLayer(); if (fn) await fn(); },
+  'ad-owner': el => { const email = el.dataset.email, on = !!el.dataset.on; $$('.pop').forEach(p => p.remove());
+    adminAction(async () => { await store.setAdminOwner(email, on); await refresh(); render(); toast(`${ic('check')}${esc(email)} is ${on ? 'now an owner' : 'no longer an owner'}`); }); },
+  /* Not joined yet: a fresh link, no questions (the old link dies). */
+  'ad-link': el => { const email = el.dataset.email; $$('.pop').forEach(p => p.remove());
+    adminAction(async () => { const code = await store.resetAdmin(email); await refresh(); render(); showInviteLink(email, code); }); },
+  'ad-reset': el => { const email = el.dataset.email;
+    openConfirm({ title: 'Reset sign-in', cta: 'Reset and get a new link', body: `<p style="margin:0">Reset the sign-in for <b style="color:var(--fg-1)">${esc(email)}</b>?</p><p style="margin:0">Their current password stops working and they're signed out. You get a new invite link to send them; they keep their place on the admin list. Cards, notes and batches aren't touched.</p>` },
+      () => adminAction(async () => { const code = await store.resetAdmin(email); await refresh(); render(); showInviteLink(email, code); })); },
+  'ad-remove': el => { const email = el.dataset.email;
+    openConfirm({ title: 'Remove admin', cta: 'Remove', danger: true, body: `<p style="margin:0">Remove <b style="color:var(--fg-1)">${esc(email)}</b> as an admin?</p><p style="margin:0">Their access ends straight away and their sign-in is deleted. Cards, notes and batches they worked on stay as they are. You can add them again later.</p>` },
+      () => adminAction(async () => { const clean = await store.removeAdmin(email); await refresh(); render(); toast(clean === false ? `${esc(email)} removed. Their login couldn't be deleted, but it no longer opens anything.` : `${ic('check')}${esc(email)} removed`, clean === false ? 7000 : 2600); })); },
 };
 document.addEventListener('input', e => {
   const t = e.target;
@@ -2040,15 +2309,17 @@ window.addEventListener('unhandledrejection', e => { const m = (e.reason && e.re
     if (!store.seeded()) await store.seed();
   } else {
     state.reviewer = null;
-    try { await store.init(); state.reviewer = await store.currentReviewer(); if (!state.reviewer && !(await store.hasKey())) { renderKeyGate(false); return; } }
+    try { await store.init(); state.reviewer = await store.currentReviewer(); if (!state.reviewer && !(await store.hasKey())) { renderKeyGate(false); if (pendingInvite) openInvite(); return; } }
     catch (e) { $('#app').innerHTML = `<div class="empty" style="padding-top:80px"><b>Tessa can't reach its database</b>${esc(e.message)}<br>Reload to try again.</div>`; return; }
     store.sb.auth.onAuthStateChange(async (ev) => {
       if (ev === 'PASSWORD_RECOVERY') { openSetPassword(); return; }
       if (ev === 'SIGNED_IN' && !state.reviewer && !layerStack.length) { const who = await store.currentReviewer(); if (who) { state.reviewer = who; state.view = 'review'; await refresh(); render(); toast('Signed in as admin'); } }
     });
   }
-  if (state.reviewer) { const v = lsGet('tessa.ui.view', 'cards'); if (['cards', 'review', 'batches', 'projects'].includes(v)) state.view = v; const rf = lsGet('tessa.ui.rf', null); if (rf && typeof rf === 'object') state.rf = { ...state.rf, ...rf }; }
+  if (state.reviewer) { const v = lsGet('tessa.ui.view', 'cards'); if (['cards', 'review', 'batches', 'projects', 'admins'].includes(v)) state.view = v; const rf = lsGet('tessa.ui.rf', null); if (rf && typeof rf === 'object') state.rf = { ...state.rf, ...rf }; }
   await refresh(); render();
+  // Arrived by invite link: a signed-in admin has no use for it; anyone else gets the join form.
+  if (pendingInvite) { if (state.reviewer) { pendingInvite = null; toast(`You're already signed in as ${esc(state.reviewer)}. Sign out first to use an invite link.`, 7000); } else openInvite(); }
   if (!DEMO && store.recovery) { store.recovery = false; openSetPassword(); }
   startLive();
 })();
