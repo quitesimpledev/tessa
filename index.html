@@ -229,7 +229,7 @@ svg.i.lg { width: 18px; height: 18px; }
 /* ---------- Review table ---------- */
 .table { border: 1px solid var(--border); border-radius: 10px; background: var(--bg-2); overflow: hidden; }
 .trow {
-  display: grid; grid-template-columns: 28px 80px minmax(0,1fr) 52px 44px 144px 116px; gap: 14px; align-items: center;
+  display: grid; grid-template-columns: 28px 80px minmax(0,1fr) 44px 144px 124px 116px; gap: 14px; align-items: center;   /* check · ID · card · pri · status · assigned · filed */
   padding: 12px 18px; min-height: 66px; border-bottom: 1px solid var(--border); cursor: pointer; width: 100%; text-align: left;
 }
 .trow:last-child { border-bottom: 0; }
@@ -243,7 +243,7 @@ svg.i.lg { width: 18px; height: 18px; }
 .trow .t .title { font-weight: 500; font-size: 14.5px; color: var(--fg-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .trow .t .where { font-size: 12.5px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; gap: 6px; align-items: center; }
 .trow .t .where .type { font-size: 10px; }
-.trow .proj { display: flex; align-items: center; }
+.trow .asgcol { display: flex; align-items: center; min-width: 0; }   /* the app is in the ID prefix, so this column holds the assignee instead */
 .trow .filed { font-size: 12.5px; color: var(--fg-3); white-space: nowrap; }
 .cb { width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--border-2); background: var(--bg); display: grid; place-items: center; color: #fff; flex-shrink: 0; }
 .cb.on { background: var(--accent); border-color: var(--accent); }
@@ -332,7 +332,6 @@ svg.i.lg { width: 18px; height: 18px; }
 .grp-hd.closed .gchev { transform: rotate(-90deg); }
 .grp-hd.closed { border-bottom: 1px solid var(--border); }
 .table.grouped .thead { display: none; }
-.table.grouped .trow .proj { visibility: hidden; }
 .prow:last-child { border-bottom: 0; }
 .prow:hover { background: var(--bg-3); }
 .prow .name { font-weight: 500; color: var(--fg-1); }
@@ -353,11 +352,13 @@ svg.i.lg { width: 18px; height: 18px; }
 .adrow .stat { font-size: 12px; color: var(--fg-3); display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
 .adrow .acts { position: relative; justify-self: end; }
 .adrow.pending .em .addr { color: var(--fg-2); }
-/* Assignee: a small name pill on Review rows and in the card. */
-.asg { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--fg-2); background: var(--bg-3); border-radius: 999px; padding: 1px 8px 1px 2px; white-space: nowrap; flex-shrink: 0; max-width: 140px; }
-.asg .av { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; font-weight: 700; background: var(--accent-soft); color: var(--accent-text); flex-shrink: 0; }
-.asg .nm { overflow: hidden; text-overflow: ellipsis; }
-.asg.me { color: var(--fg-1); }
+/* Assignee on a Review row: a compact select, like the status one, so it can be changed in place. */
+.asg-sel { appearance: none; -webkit-appearance: none; height: 24px; max-width: 100%; min-width: 0; border-radius: 999px; border: 1px solid transparent; background-color: var(--bg-3); color: var(--fg-1); font: inherit; font-size: 11.5px; font-weight: 600; padding: 0 22px 0 10px; cursor: pointer; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; }
+.asg-sel.none { background-color: transparent; border-color: var(--border); color: var(--fg-3); font-weight: 500; }
+.asg-sel:hover { border-color: var(--fg-4); }
+.asg-sel:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.asg-sel option { background: var(--bg-2); color: var(--fg-1); font-weight: 500; }
 .you-tag { font-size: 10px; font-weight: 600; color: var(--fg-3); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; letter-spacing: .04em; text-transform: uppercase; flex-shrink: 0; }
 .role-owner { background: var(--accent-soft); color: var(--accent-text); }
 .role-admin { background: var(--bg-3); color: var(--fg-2); }
@@ -545,7 +546,7 @@ pre.md .fh { color: var(--accent-text); }
   .trow > .idm { grid-area: id; }
   .trow .t { grid-area: t; }
   .trow .mob { grid-area: mob; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .trow .proj, .trow > .filed, .trow > .type, .trow > .pri, .trow > .stwrap, .thead { display: none; }
+  .trow > .asgcol, .trow > .filed, .trow > .type, .trow > .pri, .trow > .stwrap, .thead { display: none; }
   .trow .mob .filed { flex-basis: 100%; }
   .row .stcol { display: none; }
   .attn .arow { grid-template-columns: minmax(0,1fr) auto; }
@@ -559,7 +560,6 @@ pre.md .fh { color: var(--accent-text); }
   .adrow { grid-template-columns: minmax(0,1fr) 36px; grid-template-areas: "who acts" "role acts" "stat acts"; row-gap: 6px; padding: 12px; }
   .adrow .who { grid-area: who; } .adrow .rolecol { grid-area: role; } .adrow .stat { grid-area: stat; } .adrow .acts { grid-area: acts; align-self: start; }
   .adrow.thead { display: none; }
-  .trow .where .asg { display: none; }   /* phones show the assignee in the row's meta line instead */
   .two { grid-template-columns: 1fr; }
   .kv { grid-template-columns: 84px minmax(0,1fr); }
   .selbar { bottom: 12px; padding: 8px 8px 8px 12px; gap: 8px; }
@@ -1090,7 +1090,7 @@ const state = {
 const isOwner = () => !!state.reviewer && !!store.owner;
 /* Assignee helpers. A card carries assignee_id; the name comes from the list above. */
 const asgName = id => { const a = id && state.cache.assignees.find(x => x.id === id); return a ? a.name : ''; };
-const asgChip = id => { const n = asgName(id); if (!n) return ''; const me = !!state.reviewer && id === store.myId; return `<span class="asg ${me ? 'me' : ''}" title="Assigned to ${esc(n)}${me ? ' (you)' : ''}"><span class="av">${esc(n[0].toUpperCase())}</span><span class="nm">${esc(n)}</span></span>`; };
+const asgSel = c => { if (!state.cache.assignees.length) return ''; const cur = asgName(c.assignee_id) ? c.assignee_id : ''; return `<select class="asg-sel ${cur ? '' : 'none'}" data-act="row-assign" data-id="${c.id}" aria-label="Assigned to" title="${cur ? 'Assigned to ' + esc(asgName(cur)) : 'Not assigned'}">${asgOptions(cur, 'Unassigned')}</select>`; };
 const asgOptions = (cur, none) => `<option value="" ${cur ? '' : 'selected'}>${esc(none)}</option>` + state.cache.assignees.map(a => `<option value="${esc(a.id)}" ${a.id === cur ? 'selected' : ''}>${esc(a.name)}${state.reviewer && a.id === store.myId ? ' (me)' : ''}</option>`).join('');
 function persistUi() { lsSet('tessa.ui.project', state.projectId); lsSet('tessa.ui.me', state.me); lsSet('tessa.ui.view', state.view); lsSet('tessa.ui.rf', state.rf); if (DEMO) lsSet('tessa.ui.reviewer', state.reviewer); }
 async function refresh() {
@@ -1305,7 +1305,7 @@ function renderReview() {
     <div class="toolbar"><input class="card-search" type="search" placeholder="Search — or narrow: p1, bug, marta, TRV\u2026" autocomplete="off">${(() => { const w = reviewWho(); const mine = store.myId && state.cache.assignees.some(a => a.id === store.myId) ? store.myId : null;   // beside the search box, so it is on screen on a phone too
       return `<select class="filter-sel" data-act="rf-who" aria-label="Assigned to"><option value="all" ${w === 'all' ? 'selected' : ''}>Assigned to anyone</option>${mine ? `<option value="${esc(mine)}" ${w === mine ? 'selected' : ''}>Assigned to me</option>` : ''}<option value="none" ${w === 'none' ? 'selected' : ''}>Unassigned</option>${state.cache.assignees.filter(a => a.id !== mine).map(a => `<option value="${esc(a.id)}" ${w === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>`; })()}</div>
     <div class="table ${rf.project === 'all' ? 'grouped' : ''}">
-      <div class="trow thead"><span></span><span>ID</span><span>Card</span><span>App</span><span>Pri</span><span>Status</span><span>Filed</span></div>
+      <div class="trow thead"><span></span><span>ID</span><span>Card</span><span>Pri</span><span>Status</span><span>Assigned</span><span>Filed</span></div>
       ${!cards.length ? `<div class="empty"><b>Nothing matches</b>Loosen a filter.</div>` : rf.project !== 'all' ? cards.map(trowHtml).join('') : groupedRows(cards)}
     </div>
     ${sel.size ? `<div class="selbar">
@@ -1338,12 +1338,12 @@ function trowHtml(c) {
   return `<div class="trow ${on ? 'sel' : ''}" data-act="open" data-id="${c.id}" role="button" tabindex="0" data-search="${esc(searchText(c))}">
     <span class="cb ${on ? 'on' : ''}" data-act="toggle-sel" data-id="${c.id}" role="checkbox" aria-checked="${on}">${on ? ic('check') : ''}</span>
     <span class="idm">${esc(c.display_id)}</span>
-    <div class="t"><div class="title">${esc(c.title)}</div><div class="where"><span class="type">${esc(tyLabel(c.type))}</span><span>·</span><span style="overflow:hidden;text-overflow:ellipsis">${esc(c.where)}</span>${asgChip(c.assignee_id)}</div></div>
-    <span class="proj" title="${esc(p.name || '')}"><span class="prefix">${esc(p.prefix || '')}</span></span>
+    <div class="t"><div class="title">${esc(c.title)}</div><div class="where"><span class="type">${esc(tyLabel(c.type))}</span><span>·</span><span style="overflow:hidden;text-overflow:ellipsis">${esc(c.where)}</span></div></div>
     ${pri(c.priority)}
     <span class="stwrap">${stSel}</span>
+    <span class="asgcol">${asgSel(c)}</span>
     <span class="filed">${esc(c.filer_name)} · ${fmtDate(c.created_at)}</span>
-    <div class="mob">${pri(c.priority)}<span class="type">${esc(tyLabel(c.type))}</span>${stSel}${asgChip(c.assignee_id)}<span class="filed">${esc(p.name || '')} · ${esc(c.filer_name)} · ${fmtDate(c.created_at)}</span></div>
+    <div class="mob">${pri(c.priority)}<span class="type">${esc(tyLabel(c.type))}</span>${stSel}${asgSel(c)}<span class="filed">${esc(p.name || '')} · ${esc(c.filer_name)} · ${fmtDate(c.created_at)}</span></div>
   </div>`;
 }
 
@@ -2241,6 +2241,7 @@ const actions = {
   'select-visible': () => { const rows = $$('.trow[data-id]'); const ids = rows.map(r => r.dataset.id); if (ids.every(id => state.selection.has(id))) state.selection.clear(); else ids.forEach(id => state.selection.add(id)); render(); },
   'clear-sel': () => { state.selection.clear(); render(); },
   'row-status': async (el, e) => { e.stopPropagation(); await store.updateCard(el.dataset.id, { status: el.value }); await refresh(); render(); toast(`${esc((await store.getCard(el.dataset.id)).display_id)} → ${esc(stLabel(el.value))}`); },
+  'row-assign': async (el, e) => { e.stopPropagation(); const to = el.value || null; const c = await store.updateCard(el.dataset.id, { assignee_id: to }); await refresh(); render(); toast(`${esc((c || {}).display_id || 'Card')} → ${to ? esc(asgName(to)) : 'unassigned'}`); },
   'rf-who': el => { state.rf.who = el.value; state.selection.clear(); persistUi(); render(); },
   'bulk-assign': async el => { const v = el.value; if (!v) return; const to = v === 'none' ? null : v; for (const id of state.selection) await store.updateCard(id, { assignee_id: to }); const n = state.selection.size; state.selection.clear(); await refresh(); render(); toast(`${n} card${n === 1 ? '' : 's'} → ${to ? esc(asgName(to)) : 'unassigned'}`); },
   'bulk-status': async el => { const s = el.value; if (!s) return; for (const id of state.selection) await store.updateCard(id, { status: s }); const n = state.selection.size; state.selection.clear(); await refresh(); render(); toast(`${n} card${n === 1 ? '' : 's'} → ${esc(stLabel(s))}`); },
